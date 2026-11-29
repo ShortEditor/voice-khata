@@ -147,9 +147,9 @@ const UI = {
 /* ---------- parsing (bounded, rule-based) ---------- */
 
 const CREDIT_CUES = ["credit", "udhar", "udhaar", "baki", "baaki", "owes", "owe", "due", "on account", "katha", "khata",
-  "ఉద్దెర", "అప్పు", "బాకీ", "బాకి", "ఖాతా", "తీసుకున్న", "తీసుకెళ్", "ఇవ్వాల", "उधार", "बाकी", "खाते", "खाता"];
+  "ఉద్దెర", "అప్పు", "బాకీ", "బాకి", "ఖాతా", "తీసుకున్న", "తీసుకెళ్", "ఇవ్వాల", "ivvali", "ivvaali", "ivvalsi", "ivvalasi", "tisukunnadu", "thisukunnadu", "teesukunnadu", "tesukunnadu", "tisukundi", "tisukunnaru", "उधार", "बाकी", "खाते", "खाता"];
 const PAYMENT_CUES = ["paid", "pays", "payment", "repaid", "returned", "cleared", "settled", "jama", "received", "got from",
-  "చెల్లించ", "కట్టా", "కట్టి", "జమ", "ఇచ్చ", "ఇచ్చి", "తిరిగి", "चुका", "जमा", "वापस"];
+  "చెల్లించ", "కట్టా", "కట్టి", "జమ", "ఇచ్చ", "ఇచ్చి", "icchadu", "ichadu", "ichhadu", "icchindi", "ichindi", "icharu", "iccharu", "icchesadu", "ichesadu", "kattadu", "kattindi", "chellinchadu", "తిరిగి", "चुका", "जमा", "वापस"];
 const QUERY_WORDS = ["how much", "kitna", "kitne", "balance", "total", "pending", "who owes", "ఎంత", "ఎన్ని", "మొత్తం",
   "బ్యాలెన్స్", "कितना", "कितने", "बैलेंस", "कुल"];
 const STOP = new Set(["rupees", "rupee", "rupaye", "rupaya", "rs", "rs.", "₹", "for", "to", "from", "of", "in", "on", "the", "a", "an",
@@ -157,6 +157,8 @@ const STOP = new Set(["rupees", "rupee", "rupaye", "rupaya", "rs", "rs.", "₹",
   "is", "what", "whats", "show", "tell", "who", "has", "have", "hai", "ne", "ka", "ki", "ke", "ko", "se", "mein",
   "రూపాయలు", "రూపాయి", "రూపాయల", "రాయి", "రాయండి", "చేయి", "చేయండి", "కి", "కు", "నుండి", "నుంచి", "లో", "ఇవ్వాలి", "ఉంది", "దగ్గర", "గారు", "గారి", "చెప్పు", "చెప్పండి", "ఎంత",
   "किए", "किया", "किये", "करो", "करें", "दिया", "दिए", "gave", "took", "रुपये", "रुपया", "रु", "को", "से", "के", "की", "का", "में", "लिखो", "लिखें", "ने", "दो", "डालो", "जोड़ो", "है", "बताओ", "बताइए", "कितना", "कुल"]);
+const STOP_TENGLISH = ["ki", "ku", "garu", "gaaru", "daggara", "dagara", "nundi", "nunchi", "rupayalu", "rupai", "rupaayalu", "ni", "tho", "nenu", "naaku", "naku", "inka", "ippudu"];
+for (const w of STOP_TENGLISH) STOP.add(w);
 const AMOUNT_RE = /(\d+(?:\.\d+)?)/;
 const NEGATIVE_HINT = /(^|\s)(minus|negative|माइनस|మైనస్)(\s|$)/u;
 const TE_VERB_END = /^[\u0C00-\u0C7F]{4,}(ాడు|ింది|ారు|ాను|ాము|ాడా|ారా)$/u;
@@ -171,13 +173,16 @@ function cleanNumbers(s) { return s.replace(/(\d),(?=\d{3}\b)/g, "$1"); }
 
 // Telugu "give/take" verbs flip meaning with who the subject is ("Tharun gave" vs "I gave Tharun").
 // First-person verbs, or a name marked with కి/కు (to ...), make the direction unclear: ask, never default.
-const GIVE_VERB = /ఇచ్చ|ఇవ్వ|ఇస్త|తీసుకున్న|తీసుకెళ్/u;
-const FIRST_PERSON = /(ఇచ్చాను|ఇచ్చాము|ఇచ్చాం|ఇస్తాను|ఇస్తాము|తీసుకున్నాను|తీసుకున్నాము|తీసుకున్నాం)/u;
+const GIVE_VERB = /ఇచ్చ|ఇవ్వ|ఇస్త|తీసుకున్న|తీసుకెళ్|\b(icch|ich+|ivv|iyy|tisuk|thisuk|teesuk|tesuk)/iu;
+const FIRST_PERSON = /(ఇచ్చాను|ఇచ్చాము|ఇచ్చాం|ఇస్తాను|ఇస్తాము|తీసుకున్నాను|తీసుకున్నాము|తీసుకున్నాం|నేను|\b(ichanu|icchanu|ichaanu|ichhanu|ichaanu|tisukunnanu|thisukunnanu|nenu)\b)/iu;
+const NEGATED = /(లేదు|లేదా|ఇవ్వడు|ఇవ్వరు|\b(ledu|ledhu|ivvadu|ivvaru)\b|ivvaledu|ivvaledhu)/iu;
+const SELF_WORDS = /^(నాకు|naaku|naku)$/iu;
 function giveDirectionUnclear(lower) {
   const t = lower.replace(/[\u200c\u200d]/g, "");
   if (!GIVE_VERB.test(t)) return false;
-  if (FIRST_PERSON.test(t)) return true;
-  return t.split(/[\s,.?!]+/u).some((w) => /[\u0C00-\u0C7F]{2,}(కి|కు)$/u.test(w) && !/^రూపాయ|^ఖాతా/u.test(w));
+  if (FIRST_PERSON.test(t) || NEGATED.test(t)) return true;
+  return t.split(/[\s,.?!]+/u).some((w) => !SELF_WORDS.test(w) && !/^(రూపాయ|ఖాతా|rupa)/iu.test(w) &&
+    (/^(ki|ku|కి|కు)$/iu.test(w) || /[\u0C00-\u0C7F]{2,}(కి|కు)$/u.test(w) || /^[a-z]{4,}(ki|ku)$/i.test(w) && !/^(rupayalu|rupayalaku)/i.test(w)));
 }
 function detectType(lower) {
   if (giveDirectionUnclear(lower)) return null;
@@ -240,7 +245,7 @@ function matchKnown(raw) {
     if (key.length < 2) continue;
     let ok = false;
     if (key.includes(" ")) ok = text.includes(" " + key + " ") || text.includes(" " + key);
-    else ok = toks.some((t) => t === key || (/[\u0C00-\u0C7F]/.test(key) && t.startsWith(key) && t.length - key.length <= 4 && !/^\d/.test(t)));
+    else ok = toks.some((t) => t === key || (/[\u0C00-\u0C7F]/.test(key) && t.startsWith(key) && t.length - key.length <= 4 && !/^\d/.test(t)) || (/^[a-z]+$/.test(key) && /^(ki|ku|garu|gaaru|ni|tho)$/.test(t.slice(key.length)) && t.startsWith(key)));
     if (ok) hits.push({ name: c.name, key });
   }
   const best = hits.filter((h) => !hits.some((o) => o !== h && o.key.length > h.key.length && o.key.includes(h.key)));
