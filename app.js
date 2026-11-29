@@ -42,7 +42,7 @@ const UI = {
     notUnderstood: "I can add credit or payments for a customer, and tell you what a customer owes. Please say an entry or ask a question.",
     needName: "Which customer is this for? Please say the name.",
     similarAsk: (n, c) => `I heard "${n}". Is this ${c}, or a new customer? Say yes for ${c}, or no for new.`,
-    newBtn: (n) => `New customer: ${n}`, newNote: "New customer",
+    newBtn: (n) => `New customer: ${n}`, newNote: "New customer", aiNote: "AI suggestion, please check it.",
     askType: "Is this credit given, or a payment received? Say credit or payment.",
     confirmPromptVoice: "Say yes to save, or no to discard.",
     yesWords: ["yes", "yeah", "yep", "ok", "okay", "save", "sure", "correct", "right", "haan", "sari"],
@@ -61,7 +61,7 @@ const UI = {
     noSupport: "This browser has no speech recognition. Please use Chrome or Edge.",
     modeDevice: "Voice: device voice now, realistic voice when available", modeCloud: "Voice: Sarvam Bulbul (cloud)",
     modeFallback: "Cloud voice unavailable, using this device's voice",
-    foot: "Entries are saved only on this device. Your browser's speech service may process what you say, and reply text (including customer names) is sent to Sarvam AI to make the voice. Wispr x Scaler Build for Bharat, theme: Everyday access for all.",
+    foot: "Entries are saved only on this device. Your browser's speech service may process what you say, and reply text (including customer names) is sent to Sarvam AI to make the voice, and when the rules cannot understand a sentence, that sentence and your customer names are sent to a Sarvam AI model for a suggestion. Wispr x Scaler Build for Bharat, theme: Everyday access for all.",
     youSaid: "Saved",
   },
   te: {
@@ -81,7 +81,7 @@ const UI = {
     notUnderstood: "కస్టమర్‌కు బాకీ లేదా జమ నమోదు చేయగలను, ఎంత బాకీ ఉందో చెప్పగలను. ఎంట్రీ చెప్పండి లేదా ప్రశ్న అడగండి.",
     needName: "ఏ కస్టమర్ కోసం? పేరు చెప్పండి.",
     similarAsk: (n, c) => `నేను "${n}" విన్నాను. ఇది ${c} నా, లేక కొత్త కస్టమరా? ${c} అయితే అవును, కొత్త అయితే కాదు అనండి.`,
-    newBtn: (n) => `కొత్త కస్టమర్: ${n}`, newNote: "కొత్త కస్టమర్",
+    newBtn: (n) => `కొత్త కస్టమర్: ${n}`, newNote: "కొత్త కస్టమర్", aiNote: "AI సూచన, దయచేసి సరిచూడండి.",
     askType: "ఇది బాకీనా లేక జమనా? బాకీ లేదా జమ అని చెప్పండి.",
     confirmPromptVoice: "సేవ్ చేయాలంటే అవును, వద్దంటే వద్దు అని చెప్పండి.",
     yesWords: ["అవును", "సరే", "ఓకే", "సేవ్", "yes", "ok", "save"],
@@ -100,7 +100,7 @@ const UI = {
     noSupport: "ఈ బ్రౌజర్‌లో స్పీచ్ రెకగ్నిషన్ లేదు. Chrome లేదా Edge వాడండి.",
     modeDevice: "వాయిస్: ఈ ఫోన్ స్వంత వాయిస్", modeCloud: "వాయిస్: Sarvam Bulbul (క్లౌడ్)",
     modeFallback: "క్లౌడ్ వాయిస్ అందుబాటులో లేదు, ఈ ఫోన్ వాయిస్ వాడుతున్నాను",
-    foot: "ఎంట్రీలు ఈ పరికరంలోనే సేవ్ అవుతాయి. మీరు చెప్పేది మీ బ్రౌజర్ స్పీచ్ సర్వీస్ ప్రాసెస్ చేయవచ్చు, వాయిస్ కోసం జవాబు టెక్స్ట్ (కస్టమర్ పేర్లతో సహా) Sarvam AI కి వెళ్తుంది. Wispr x Scaler Build for Bharat.",
+    foot: "ఎంట్రీలు ఈ పరికరంలోనే సేవ్ అవుతాయి. మీరు చెప్పేది మీ బ్రౌజర్ స్పీచ్ సర్వీస్ ప్రాసెస్ చేయవచ్చు, వాయిస్ కోసం జవాబు టెక్స్ట్ (కస్టమర్ పేర్లతో సహా) Sarvam AI కి వెళ్తుంది. నియమాలు వాక్యాన్ని అర్థం చేసుకోలేకపోతే, ఆ వాక్యం మరియు కస్టమర్ పేర్లు సూచన కోసం Sarvam AI మోడల్‌కు వెళ్తాయి. Wispr x Scaler Build for Bharat.",
     youSaid: "సేవ్",
   },
   hi: {
@@ -120,7 +120,7 @@ const UI = {
     notUnderstood: "मैं ग्राहक का उधार या जमा दर्ज कर सकता हूँ और बता सकता हूँ कि कितना बाकी है। एंट्री बोलें या सवाल पूछें।",
     needName: "यह किस ग्राहक के लिए है? नाम बोलें।",
     similarAsk: (n, c) => `मैंने "${n}" सुना। क्या यह ${c} है या नया ग्राहक? ${c} के लिए हाँ, नए के लिए नहीं बोलें।`,
-    newBtn: (n) => `नया ग्राहक: ${n}`, newNote: "नया ग्राहक",
+    newBtn: (n) => `नया ग्राहक: ${n}`, newNote: "नया ग्राहक", aiNote: "AI सुझाव, कृपया जाँच लें।",
     askType: "यह उधार है या जमा? उधार या जमा बोलें।",
     confirmPromptVoice: "सेव करने के लिए हाँ, छोड़ने के लिए नहीं कहें।",
     yesWords: ["हाँ", "हां", "ठीक", "सही", "सेव", "yes", "ok", "save", "theek"],
@@ -139,7 +139,7 @@ const UI = {
     noSupport: "इस ब्राउज़र में स्पीच रिकग्निशन नहीं है। Chrome या Edge इस्तेमाल करें।",
     modeDevice: "आवाज़: इस फ़ोन की अपनी आवाज़", modeCloud: "आवाज़: Sarvam Bulbul (क्लाउड)",
     modeFallback: "क्लाउड आवाज़ उपलब्ध नहीं, इस फ़ोन की आवाज़ इस्तेमाल हो रही है",
-    foot: "एंट्री सिर्फ इसी डिवाइस पर सेव होती हैं। आपकी बोली आपके ब्राउज़र की स्पीच सर्विस प्रोसेस कर सकती है, और आवाज़ के लिए जवाब का टेक्स्ट (ग्राहक नामों सहित) Sarvam AI को भेजा जाता है। Wispr x Scaler Build for Bharat.",
+    foot: "एंट्री सिर्फ इसी डिवाइस पर सेव होती हैं। आपकी बोली आपके ब्राउज़र की स्पीच सर्विस प्रोसेस कर सकती है, और आवाज़ के लिए जवाब का टेक्स्ट (ग्राहक नामों सहित) Sarvam AI को भेजा जाता है। अगर नियम वाक्य समझ न पाएँ, तो वह वाक्य और ग्राहक नाम सुझाव के लिए Sarvam AI मॉडल को भेजे जाते हैं। Wispr x Scaler Build for Bharat.",
     youSaid: "सेव",
   },
 };
@@ -281,6 +281,41 @@ function parseEntry(text) {
   const customer = extractName(raw, m[0]);
   const similar = customer ? similarTo(customer) : [];
   return { kind: "entry", amount, type, customer, raw, similar, isNew: !!customer && balances().size > 0 };
+}
+
+/* ---------- optional AI fallback (never decides; only suggests, user still confirms) ---------- */
+// Called only when the rules could not settle who or which direction. Skipped on purpose when the
+// rules saw an unclear "who gave to whom" (first person, "to" marker, negation): that must be asked.
+async function aiAssist(parsed, fetchImpl) {
+  if (!parsed || parsed.kind !== "entry") return parsed;
+  const rulesDone = parsed.type && parsed.customer && !(parsed.similar && parsed.similar.length);
+  if (rulesDone) return parsed;
+  if (giveDirectionUnclear((parsed.raw || "").toLowerCase())) return parsed;
+  const known = [...balances().values()].slice(0, 30);
+  const customers = known.map((c, i) => ({ id: "c" + (i + 1), name: c.name }));
+  let out = null;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6500);
+    const r = await (fetchImpl || fetch)("/api/understand", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sentence: parsed.raw, customers }), signal: ctl.signal });
+    clearTimeout(timer);
+    if (!r.ok) return parsed;
+    out = await r.json();
+  } catch (e) { return parsed; }
+  if (!out || typeof out !== "object") return parsed;
+  const next = { ...parsed };
+  let used = false;
+  // amount always stays what the rules read from the spoken digits
+  if (!next.type && (out.direction === "credit" || out.direction === "payment")) { next.type = out.direction; used = true; }
+  const idx = typeof out.customer_id === "string" && /^c\d+$/.test(out.customer_id) ? parseInt(out.customer_id.slice(1), 10) - 1 : -1;
+  if ((!next.customer || (next.similar && next.similar.length)) && idx >= 0 && known[idx]) {
+    next.customer = known[idx].name; next.similar = []; next.resolved = true; next.isNew = false; used = true;
+  } else if (!next.customer && out.customer_id === "new" && typeof out.new_name === "string" && norm(parsed.raw).includes(norm(out.new_name))) {
+    next.customer = out.new_name.trim(); next.similar = similarTo(next.customer); next.isNew = known.length > 0; used = true;
+  }
+  if (used) next.ai = true;
+  return next;
 }
 
 function isQuery(text) {
@@ -494,7 +529,7 @@ function showConfirmUI(e, t) {
   box.innerHTML = "";
   const p = document.createElement("p");
   if (!e.type) p.textContent = (e.customer ? e.customer + ": " : "") + fmt(e.amount) + ". " + t.askType;
-  else p.textContent = describeEntry(e, t) + ". " + (e.isNew ? t.newNote + ". " : "") + t.confirmAsk;
+  else p.textContent = describeEntry(e, t) + ". " + (e.isNew ? t.newNote + ". " : "") + (e.ai ? t.aiNote + " " : "") + t.confirmAsk;
   box.appendChild(p);
   if (!e.type) {
     addButtons(box, [
@@ -690,7 +725,7 @@ async function handleTranscript(text) {
     await speak(msg);
     return;
   }
-  await beginConfirm(parsed);
+  await beginConfirm(await aiAssist(parsed));
 }
 
 async function onMic() {
