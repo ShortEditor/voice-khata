@@ -202,6 +202,9 @@ function isCueToken(tok) {
   return false;
 }
 
+// romanised Telugu helper words that are never part of a name ("Anil 80 baaki undi")
+const ROM_TE_FILLER = new Set(["undi", "undhi", "unnadi", "unde", "vundi", "vunnadi"]);
+
 function extractName(raw, amountText) {
   let s = cleanNumbers(raw);
   if (amountText) s = s.replace(amountText, " ");
@@ -210,7 +213,7 @@ function extractName(raw, amountText) {
   const keep = [];
   for (let tok of toks) {
     const l = tok.toLowerCase();
-    if (STOP.has(l) || isCueToken(tok) || /^\d/.test(tok)) continue;
+    if (STOP.has(l) || isCueToken(tok) || /^\d/.test(tok) || ROM_TE_FILLER.has(l)) continue;
     if (TE_VERB_END.test(tok)) continue; // Telugu verb forms like చెప్పాడు are never names
     if (QUERY_WORDS.some((q) => l === q)) continue;
     if (/[\u0C00-\u0C7F]/.test(tok)) { const t2 = tok.replace(TE_SUFFIX, ""); if (t2.length >= 2) tok = t2; }
