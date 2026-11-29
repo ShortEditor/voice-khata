@@ -164,7 +164,7 @@ const reply = () => (els["reply-box"].children || []).map((c) => c.textContent).
   eq("fallback status shown", /unavailable/.test(els["voice-mode"].textContent), true);
 
   // ---- server validation (JS) ----
-  const tts = require("/downloads/wispr-round2/vk2/api/tts.js");
+  const tts = require("../api/tts.js");
   eq("tts ok te", tts.validate({ text: "రమేష్ ఖాతాలో 200 రూపాయలు బాకీ", lang: "te" }).language_code, "te-IN");
   eq("tts ok en", tts.validate({ text: "Saved.", lang: "en" }).language_code, "en-IN");
   eq("tts too long", tts.validate({ text: "a".repeat(201), lang: "en" }).error, "bad_length");
