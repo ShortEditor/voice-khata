@@ -1,0 +1,72 @@
+:root {
+  --bg: #0f1722;
+  --card: #1a2433;
+  --ink: #e8edf4;
+  --muted: #9fb0c3;
+  --accent: #2f9e6e;
+  --accent-dark: #247a55;
+  --debit: #e06c5c;
+  --credit: #4fc08d;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
+}
+.wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { margin: 8px 0 4px; font-size: 2rem; }
+h2 { font-size: 1.05rem; color: #7fd7ad; margin: 0 0 12px; }
+.tagline { color: var(--muted); margin: 0 0 20px; }
+.card {
+  background: var(--card);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+}
+.lang-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.lang-btn {
+  background: transparent;
+  border: 1.5px solid var(--accent);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.lang-btn[aria-pressed="true"] { background: var(--accent); color: #06251a; font-weight: 600; }
+#mic-btn {
+  display: flex; align-items: center; gap: 10px; justify-content: center;
+  width: 100%;
+  background: var(--accent);
+  color: #06251a;
+  border: none; border-radius: 12px;
+  padding: 16px; font-size: 1.1rem; font-weight: 600;
+  cursor: pointer;
+}
+#mic-btn.listening { background: var(--accent-dark); color: #eafff4; animation: pulse 1.2s infinite; }
+#mic-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.75; } }
+.heard { color: var(--muted); font-style: italic; min-height: 1.4em; margin: 12px 0 0; }
+.reply { margin-top: 12px; font-size: 1.05rem; }
+.reply p { margin: 6px 0; }
+.reply .ok { border-left: 3px solid var(--credit); padding-left: 10px; }
+.reply .err { border-left: 3px solid var(--debit); padding-left: 10px; }
+.examples { color: var(--muted); font-size: 0.9rem; margin-top: 14px; }
+.hint { color: var(--debit); font-size: 0.9rem; }
+.totals { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 10px; font-weight: 600; }
+.totals .debit { color: var(--debit); }
+.totals .credit { color: var(--credit); }
+.ledger { list-style: none; margin: 0; padding: 0; }
+.ledger li {
+  display: flex; justify-content: space-between; gap: 10px;
+  padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  font-size: 0.98rem;
+}
+.ledger .amt-debit { color: var(--debit); font-weight: 600; white-space: nowrap; }
+.ledger .amt-credit { color: var(--credit); font-weight: 600; white-space: nowrap; }
+.ledger .meta { color: var(--muted); font-size: 0.85rem; }
+.foot { color: var(--muted); font-size: 0.8rem; text-align: center; margin-top: 24px; }

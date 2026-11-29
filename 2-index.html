@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice Khata - speak your daily accounts</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Voice Khata</h1>
+    <p id="tagline" class="tagline"></p>
+  </header>
+
+  <section class="card">
+    <h2 id="lang-heading"></h2>
+    <div class="lang-row">
+      <button class="lang-btn" data-lang="en" aria-pressed="true">English</button>
+      <button class="lang-btn" data-lang="te" aria-pressed="false">తెలుగు</button>
+      <button class="lang-btn" data-lang="hi" aria-pressed="false">हिन्दी</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 id="mic-heading"></h2>
+    <button id="mic-btn" type="button">
+      <span class="mic-icon">&#127908;</span>
+      <span id="mic-label"></span>
+    </button>
+    <p id="heard-text" class="heard"></p>
+    <div id="reply-box" class="reply" aria-live="polite"></div>
+    <p id="examples" class="examples"></p>
+    <p id="speech-support-hint" class="hint"></p>
+  </section>
+
+  <section class="card">
+    <h2 id="ledger-heading"></h2>
+    <div id="totals" class="totals"></div>
+    <ul id="ledger-list" class="ledger"></ul>
+  </section>
+
+  <footer class="foot">
+    <p>Round 2 build - Wispr x Scaler Hackathon (Build for Bharat), theme: Everyday access for all.
+    Voice runs in the browser (Web Speech API); records stay on this device. No API keys, no serverside AI.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
