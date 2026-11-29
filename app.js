@@ -41,6 +41,8 @@ const UI = {
     notHeard: "I did not catch that. Please try again.",
     notUnderstood: "I can add credit or payments for a customer, and tell you what a customer owes. Please say an entry or ask a question.",
     needName: "Which customer is this for? Please say the name.",
+    similarAsk: (n, c) => `I heard "${n}". Is this ${c}, or a new customer? Say yes for ${c}, or no for new.`,
+    newBtn: (n) => `New customer: ${n}`, newNote: "New customer",
     askType: "Is this credit given, or a payment received? Say credit or payment.",
     confirmPromptVoice: "Say yes to save, or no to discard.",
     yesWords: ["yes", "yeah", "yep", "ok", "okay", "save", "sure", "correct", "right", "haan", "sari"],
@@ -78,6 +80,8 @@ const UI = {
     notHeard: "వినిపించలేదు. మళ్ళీ ప్రయత్నించండి.",
     notUnderstood: "కస్టమర్‌కు బాకీ లేదా జమ నమోదు చేయగలను, ఎంత బాకీ ఉందో చెప్పగలను. ఎంట్రీ చెప్పండి లేదా ప్రశ్న అడగండి.",
     needName: "ఏ కస్టమర్ కోసం? పేరు చెప్పండి.",
+    similarAsk: (n, c) => `నేను "${n}" విన్నాను. ఇది ${c} నా, లేక కొత్త కస్టమరా? ${c} అయితే అవును, కొత్త అయితే కాదు అనండి.`,
+    newBtn: (n) => `కొత్త కస్టమర్: ${n}`, newNote: "కొత్త కస్టమర్",
     askType: "ఇది బాకీనా లేక జమనా? బాకీ లేదా జమ అని చెప్పండి.",
     confirmPromptVoice: "సేవ్ చేయాలంటే అవును, వద్దంటే వద్దు అని చెప్పండి.",
     yesWords: ["అవును", "సరే", "ఓకే", "సేవ్", "yes", "ok", "save"],
@@ -115,6 +119,8 @@ const UI = {
     notHeard: "सुनाई नहीं दिया। फिर से कोशिश करें।",
     notUnderstood: "मैं ग्राहक का उधार या जमा दर्ज कर सकता हूँ और बता सकता हूँ कि कितना बाकी है। एंट्री बोलें या सवाल पूछें।",
     needName: "यह किस ग्राहक के लिए है? नाम बोलें।",
+    similarAsk: (n, c) => `मैंने "${n}" सुना। क्या यह ${c} है या नया ग्राहक? ${c} के लिए हाँ, नए के लिए नहीं बोलें।`,
+    newBtn: (n) => `नया ग्राहक: ${n}`, newNote: "नया ग्राहक",
     askType: "यह उधार है या जमा? उधार या जमा बोलें।",
     confirmPromptVoice: "सेव करने के लिए हाँ, छोड़ने के लिए नहीं कहें।",
     yesWords: ["हाँ", "हां", "ठीक", "सही", "सेव", "yes", "ok", "save", "theek"],
@@ -141,18 +147,19 @@ const UI = {
 /* ---------- parsing (bounded, rule-based) ---------- */
 
 const CREDIT_CUES = ["credit", "udhar", "udhaar", "baki", "baaki", "owes", "owe", "due", "on account", "katha", "khata",
-  "ఉద్దెర", "అప్పు", "బాకీ", "బాకి", "ఖాతా", "उधार", "बाकी", "खाते", "खाता"];
+  "ఉద్దెర", "అప్పు", "బాకీ", "బాకి", "ఖాతా", "తీసుకున్న", "తీసుకెళ్", "ఇవ్వాల", "उधार", "बाकी", "खाते", "खाता"];
 const PAYMENT_CUES = ["paid", "pays", "payment", "repaid", "returned", "cleared", "settled", "jama", "received", "got from",
-  "చెల్లించ", "కట్టా", "కట్టి", "జమ", "తిరిగి", "चुका", "जमा", "वापस"];
+  "చెల్లించ", "కట్టా", "కట్టి", "జమ", "ఇచ్చ", "ఇచ్చి", "తిరిగి", "चुका", "जमा", "वापस"];
 const QUERY_WORDS = ["how much", "kitna", "kitne", "balance", "total", "pending", "who owes", "ఎంత", "ఎన్ని", "మొత్తం",
   "బ్యాలెన్స్", "कितना", "कितने", "बैलेंस", "कुल"];
 const STOP = new Set(["rupees", "rupee", "rupaye", "rupaya", "rs", "rs.", "₹", "for", "to", "from", "of", "in", "on", "the", "a", "an",
   "add", "write", "put", "note", "ledger", "entry", "account", "his", "her", "he", "she", "please", "me", "my", "how", "much", "does", "do",
   "is", "what", "whats", "show", "tell", "who", "has", "have", "hai", "ne", "ka", "ki", "ke", "ko", "se", "mein",
-  "రూపాయలు", "రూపాయి", "రూపాయల", "రాయి", "రాయండి", "చేయి", "చేయండి", "కి", "కు", "నుండి", "నుంచి", "లో", "ఇవ్వాలి", "ఉంది", "చెప్పు", "చెప్పండి", "ఎంత",
+  "రూపాయలు", "రూపాయి", "రూపాయల", "రాయి", "రాయండి", "చేయి", "చేయండి", "కి", "కు", "నుండి", "నుంచి", "లో", "ఇవ్వాలి", "ఉంది", "దగ్గర", "గారు", "గారి", "చెప్పు", "చెప్పండి", "ఎంత",
   "किए", "किया", "किये", "करो", "करें", "दिया", "दिए", "gave", "took", "रुपये", "रुपया", "रु", "को", "से", "के", "की", "का", "में", "लिखो", "लिखें", "ने", "दो", "डालो", "जोड़ो", "है", "बताओ", "बताइए", "कितना", "कुल"]);
 const AMOUNT_RE = /(\d+(?:\.\d+)?)/;
 const NEGATIVE_HINT = /(^|\s)(minus|negative|माइनस|మైనస్)(\s|$)/u;
+const TE_VERB_END = /^[\u0C00-\u0C7F]{4,}(ాడు|ింది|ారు|ాను|ాము|ాడా|ారా)$/u;
 const TE_SUFFIX = /(కి|కు|ని|తో|గారి|గారు)$/u;
 
 function includesAny(text, words) {
@@ -188,6 +195,7 @@ function extractName(raw, amountText) {
   for (let tok of toks) {
     const l = tok.toLowerCase();
     if (STOP.has(l) || isCueToken(tok) || /^\d/.test(tok)) continue;
+    if (TE_VERB_END.test(tok)) continue; // Telugu verb forms like చెప్పాడు are never names
     if (QUERY_WORDS.some((q) => l === q)) continue;
     if (/[\u0C00-\u0C7F]/.test(tok)) { const t2 = tok.replace(TE_SUFFIX, ""); if (t2.length >= 2) tok = t2; }
     keep.push(tok);
@@ -195,6 +203,51 @@ function extractName(raw, amountText) {
   if (!keep.length) return null;
   const name = keep.slice(0, 2).join(" ");
   return name.replace(/^[a-z]/, (c) => c.toUpperCase()).replace(/ ([a-z])/g, (m, c) => " " + c.toUpperCase());
+}
+
+
+/* ---------- matching what was said to customers that already exist ---------- */
+const norm = (s) => s.toLowerCase().replace(/[\u200c\u200d]/g, "").replace(/\s+/g, " ").trim();
+function lev(a, b) {
+  const x = [...a], y = [...b];
+  let prev = Array.from({ length: y.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= x.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= y.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[y.length];
+}
+// Which existing customer does this sentence name? Telugu attaches endings to names
+// (తరుణ్‌కి, తరుణ్ గారు), so a word that starts with a known name counts, up to 4 extra letters.
+function matchKnown(raw) {
+  const text = " " + norm(raw).replace(/[,.?!]/g, " ") + " ";
+  const toks = text.trim().split(" ");
+  const hits = [];
+  for (const c of balances().values()) {
+    const key = norm(c.name);
+    if (key.length < 2) continue;
+    let ok = false;
+    if (key.includes(" ")) ok = text.includes(" " + key + " ") || text.includes(" " + key);
+    else ok = toks.some((t) => t === key || (/[\u0C00-\u0C7F]/.test(key) && t.startsWith(key) && t.length - key.length <= 4 && !/^\d/.test(t)));
+    if (ok) hits.push({ name: c.name, key });
+  }
+  const best = hits.filter((h) => !hits.some((o) => o !== h && o.key.length > h.key.length && o.key.includes(h.key)));
+  if (best.length === 1) return { name: best[0].name };
+  if (best.length > 1) return { ambiguous: best.map((h) => h.name) };
+  return null;
+}
+// Names that are close to, but not the same as, an existing customer. Never auto-merged: the user decides.
+function similarTo(name) {
+  const k = norm(name), out = [];
+  for (const c of balances().values()) {
+    const ck = norm(c.name);
+    if (ck === k) continue;
+    const near = lev(k, ck) <= Math.max(1, Math.floor(Math.min([...k].length, [...ck].length) / 4));
+    const prefix = Math.min([...k].length, [...ck].length) >= 3 && (ck.startsWith(k) || k.startsWith(ck));
+    if (near || prefix) out.push(c.name);
+  }
+  return out.slice(0, 2);
 }
 
 function parseEntry(text) {
@@ -205,7 +258,13 @@ function parseEntry(text) {
   if (!m) return { kind: "error", reason: "noAmount" };
   const amount = parseFloat(m[1]);
   if (!isFinite(amount) || amount <= 0) return { kind: "error", reason: "noAmount" };
-  return { kind: "entry", amount, type: detectType(lower), customer: extractName(raw, m[0]), raw };
+  const type = detectType(lower);
+  const known = matchKnown(raw);
+  if (known && known.name) return { kind: "entry", amount, type, customer: known.name, raw, similar: [], isNew: false };
+  if (known && known.ambiguous) return { kind: "entry", amount, type, customer: null, raw, similar: [], isNew: false };
+  const customer = extractName(raw, m[0]);
+  const similar = customer ? similarTo(customer) : [];
+  return { kind: "entry", amount, type, customer, raw, similar, isNew: !!customer && balances().size > 0 };
 }
 
 function isQuery(text) {
@@ -419,7 +478,7 @@ function showConfirmUI(e, t) {
   box.innerHTML = "";
   const p = document.createElement("p");
   if (!e.type) p.textContent = (e.customer ? e.customer + ": " : "") + fmt(e.amount) + ". " + t.askType;
-  else p.textContent = describeEntry(e, t) + ". " + t.confirmAsk;
+  else p.textContent = describeEntry(e, t) + ". " + (e.isNew ? t.newNote + ". " : "") + t.confirmAsk;
   box.appendChild(p);
   if (!e.type) {
     addButtons(box, [
@@ -477,11 +536,42 @@ async function askName(parsed) {
   await handleTranscript(answer);
 }
 
+function pickCustomer(chosen, asNew) {
+  stopListening();
+  const p = state.pending;
+  if (!p) return Promise.resolve();
+  return beginConfirm({ ...p, customer: chosen, similar: [], resolved: true, isNew: !!asNew });
+}
+
+async function askSimilar(parsed) {
+  const t = UI[state.lang];
+  state.pending = parsed;
+  state.phase = "confirming";
+  const cand = parsed.similar[0];
+  const ask = t.similarAsk(parsed.customer, cand);
+  const box = $("reply-box");
+  box.innerHTML = "";
+  const p = document.createElement("p");
+  p.textContent = ask;
+  box.appendChild(p);
+  const defs = parsed.similar.map((c, i) => ({ id: "pick-existing-" + i, label: c, primary: i === 0, onClick: () => { if (tappable()) pickCustomer(c, false); } }));
+  defs.push({ id: "pick-new", label: t.newBtn(parsed.customer), onClick: () => { if (tappable()) pickCustomer(parsed.customer, true); } });
+  addButtons(box, defs);
+  await speak(ask);
+  if (state.phase !== "confirming") return;
+  state.phase = "listening-confirm";
+  const answer = await listenOnce();
+  if (state.phase !== "listening-confirm") return;
+  state.phase = "confirming";
+  await handleTranscript(answer);
+}
+
 async function beginConfirm(parsed) {
   const t = UI[state.lang];
   state.pending = parsed;
   state.phase = "confirming";
   if (!parsed.customer) { await askName(parsed); return; }
+  if (parsed.similar && parsed.similar.length && !parsed.resolved) { await askSimilar(parsed); return; }
   showConfirmUI(parsed, t);
   const say = parsed.type ? describeEntry(parsed, t) + ". " + t.confirmAsk + " " + t.confirmPromptVoice : fmt(parsed.amount) + ". " + t.askType;
   await speak(say);
@@ -504,6 +594,12 @@ async function handleTranscript(text) {
 
   if (state.phase === "confirming") {
     const p = state.pending;
+    if (p && p.similar && p.similar.length && !p.resolved) {
+      if (isYes(text, t)) { await pickCustomer(p.similar[0], false); return; }
+      if (isNo(text, t)) { await pickCustomer(p.customer, true); return; }
+      await askSimilar(p); // unclear answer: ask again, never merge silently
+      return;
+    }
     if (isYes(text, t)) {
       if (p && p.type && p.customer) { await savePending(); return; }
       await beginConfirm(p); // not ready to save yet: ask for what is missing
@@ -513,7 +609,7 @@ async function handleTranscript(text) {
     if (/\d/.test(text) && p) {
       const corr = parseEntry(text.replace(/^\s*(no|nope|नहीं|వద్దు|కాదు)[,.\s]+/iu, ""));
       if (corr.kind === "entry") {
-        await beginConfirm({ ...corr, customer: corr.customer || p.customer, type: corr.type || p.type });
+        await beginConfirm({ ...corr, customer: p.resolved ? p.customer : (corr.customer || p.customer), similar: p.resolved ? [] : corr.similar, resolved: p.resolved, isNew: p.resolved ? p.isNew : corr.isNew, type: corr.type || p.type });
         return;
       }
     }
