@@ -169,7 +169,18 @@ function includesAny(text, words) {
 
 function cleanNumbers(s) { return s.replace(/(\d),(?=\d{3}\b)/g, "$1"); }
 
+// Telugu "give/take" verbs flip meaning with who the subject is ("Tharun gave" vs "I gave Tharun").
+// First-person verbs, or a name marked with కి/కు (to ...), make the direction unclear: ask, never default.
+const GIVE_VERB = /ఇచ్చ|ఇవ్వ|ఇస్త|తీసుకున్న|తీసుకెళ్/u;
+const FIRST_PERSON = /(ఇచ్చాను|ఇచ్చాము|ఇచ్చాం|ఇస్తాను|ఇస్తాము|తీసుకున్నాను|తీసుకున్నాము|తీసుకున్నాం)/u;
+function giveDirectionUnclear(lower) {
+  const t = lower.replace(/[\u200c\u200d]/g, "");
+  if (!GIVE_VERB.test(t)) return false;
+  if (FIRST_PERSON.test(t)) return true;
+  return t.split(/[\s,.?!]+/u).some((w) => /[\u0C00-\u0C7F]{2,}(కి|కు)$/u.test(w) && !/^రూపాయ|^ఖాతా/u.test(w));
+}
 function detectType(lower) {
+  if (giveDirectionUnclear(lower)) return null;
   const c = includesAny(lower, CREDIT_CUES), p = includesAny(lower, PAYMENT_CUES);
   if (c && !p) return "credit";
   if (p && !c) return "payment";
