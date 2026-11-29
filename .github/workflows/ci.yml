@@ -1,0 +1,31 @@
+name: ci
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: for f in tests/*.test.js; do echo "== $f"; node "$f" || exit 1; done
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start keyless
+        run: docker compose up -d --build
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/healthz && break; sleep 1; done
+          curl -fs http://localhost:3000/healthz
+          curl -fs http://localhost:3000/ | grep -q "Voice Khata"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/tts -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -d '{"text":"hi","lang":"en"}')
+          echo "tts keyless -> $code"; test "$code" = 503
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/understand -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -d '{"sentence":"hi","customers":[]}')
+          echo "understand keyless -> $code"; test "$code" = 503
+      - name: Logs
+        if: always()
+        run: docker compose logs
