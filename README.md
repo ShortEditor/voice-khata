@@ -1,67 +1,60 @@
 # Voice Khata
 
-Keep your daily accounts by voice, in your own language. Built for Round 2 of the
-Wispr x Scaler Hackathon (Build for Bharat), theme: **Everyday access for all**.
+A spoken customer ledger (katha) for small shops. Say who paid or who owes, hear it read back,
+confirm, done. English, Telugu and Hindi. Built for Round 2 of the Scaler x Wispr Hackathon
+(Build for Bharat), theme: **Everyday access for all**.
 
-A shopkeeper, a parent, a grandparent: many people in India track daily money in a
-notebook because typing into an app in English is a barrier. Voice Khata lets them
-speak an entry ("spent 45 rupees on bus", "బస్ కోసం 45 రూపాయలు ఖర్చు", "बस के लिए
-45 रुपये खर्च"), hear it read back, confirm it, and ask for their day's totals -
-all in English, Telugu or Hindi.
+Live: https://voice-khata-beta.vercel.app/
 
 ## What it does
 
-- **Voice-first entry, end to end**: tap the mic, speak an expense or income entry,
-  hear the parsed entry read back, then confirm by voice ("yes"/"అవును"/"हाँ") or
-  tap. **Nothing is saved before explicit confirmation.**
-- **Corrections by voice**: while confirming, say a corrected entry instead of
-  yes/no and it replaces the pending one; "no"/"వద్దు"/"नहीं" discards it.
-  After saving, "undo" removes the last entry.
-- **Spoken summaries**: "how much did I spend today?", "आज कितना खर्च हुआ?",
-  "నేడు ఎంత ఖర్చు చేశాను?" - answered by voice with today's spending and the
-  running balance.
-- **On-screen ledger**: today's entries with totals, always visible.
-- **Three languages**: English, Telugu, Hindi - UI, recognition and spoken replies.
+- Tap the mic and speak: "Ramesh paid 70 rupees", "Ramesh credit 200 rupees",
+  "తరుణ్ 50 రూపాయలు ఇచ్చాడు", "how much does Ramesh owe?", "undo".
+- The app reads the entry back. **Nothing is saved before you confirm** (by voice or by tap).
+- Existing customers are matched. A similar name asks "is this X or a new customer?" and is never merged on its own.
+- If it is unclear who gave to whom (first person, "to X", negation), the app asks: credit or payment?
+- Balances and a customer list stay on screen.
 
-## What it deliberately does not do
+## How it understands
 
-- **No loans, debts or credit balances.** Scope is daily expense and income
-  entries plus summaries. It never turns "gave Ravi 200" into a debt record.
-- **No money movement, no bank connection, no account.** It is a notebook,
-  not a payment app.
-- **No open-ended language understanding.** Parsing is rule-based for everyday
-  ledger phrasing in the three languages. Anything it cannot parse gets an
-  honest "I did not catch that" reply - it never guesses and saves.
-- **No cloud, no tracking.** Entries stay in this browser's localStorage on this
-  device. Clearing site data erases them.
+1. Built-in rules read the customer, amount and direction.
+2. Only if the rules cannot decide, an optional AI model (Sarvam 105B, needs a key) suggests the
+   customer and direction. Its output is limited to a fixed schema, customers are matched by id,
+   the amount always comes from the spoken digits, and every suggestion is marked and still needs
+   confirmation. Model suggestions can be wrong. If the AI is off or fails, the app just asks.
+
+## Privacy
+
+Entries are stored in this browser's localStorage only. Your browser's speech service may process
+what you say. Reply text (including customer names) is sent to Sarvam AI to make the realistic
+voice, and when the rules cannot understand a sentence, that sentence and your customer names are
+sent to a Sarvam AI model for a suggestion. Without a key, nothing is sent to Sarvam.
 
 ## Run it
 
+Needs: Docker, or Python 3. A Chrome-class browser with speech recognition and microphone permission.
+
 ```bash
-docker compose up
+docker compose up --build        # then open http://localhost:3000
+# or
+python server.py                 # PORT=3000 by default
 ```
 
-Then open http://localhost:3000 in Chrome or Edge and allow the microphone.
+The app starts without any key: device voice and the built-in rules work. For the realistic voice
+and AI suggestions, copy `.env.example` to `.env`, set `SARVAM_API_KEY`, and run
+`docker compose --env-file .env up --build`.
 
-No secret keys, no environment variables, no build step. The server is Python
-standard library only.
+## Tests
 
-## How it works
+```bash
+for f in tests/*.test.js; do node "$f"; done
+```
 
-- **Recognition**: browser Web Speech API (te-IN / hi-IN / en-IN), requested per
-  the chosen language. Recognition support and accuracy vary by browser and may
-  route through the browser vendor's service.
-- **Spoken replies**: device text-to-speech via `speechSynthesis`; the app picks
-  the best installed voice for the language. Which language voices are installed
-  depends on the device.
-- **Parsing**: rule-based patterns for amount, spent/received direction, party
-  and purpose in each language. Ambiguous direction is read back as an explicit
-  assumption ("I heard this as money spent") before confirmation.
-- **Server**: `server.py` serves the static app over HTTP with no framework.
+Also run in GitHub Actions (`.github/workflows/ci.yml`), including a keyless docker compose smoke test.
 
-## Built with AI assistance
+## Limits
 
-I design and direct my projects and build them with AI coding tools. In line
-with the hackathon's voice-first build brief, the implementation and the
-three-language content were produced with AI assistance; full review and
-on-device testing are ongoing.
+- Rate limits and daily counters are best effort, not a hard spending cap. The real limit is your Sarvam credit balance.
+- Tested in a desktop browser and mobile emulation. Real microphone use on phones is not yet verified.
+- Telugu and Hindi interface and privacy wording has not been reviewed by native speakers.
+- Built by the author's direction with AI coding tools; full review and on-device testing are still pending.
