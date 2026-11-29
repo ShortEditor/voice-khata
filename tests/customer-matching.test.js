@@ -44,7 +44,7 @@ const names = () => [...A.balances().values()].map((c) => c.name).sort();
   seed([["తరుణ్", "credit", 200], ["రమేష్", "credit", 200]]);
   p = A.parseEntry("తరుణ్ 50 రూపాయలు ఇచ్చాడు");
   eq("screenshot case: existing customer matched", [p.customer, p.type, p.amount, p.isNew, p.similar], ["తరుణ్", "payment", 50, false, []]);
-  for (const [u, ty] of [["తరుణ్‌కి 50 రూపాయలు ఇచ్చాడు", "payment"], ["తరుణ్ గారు 50 రూపాయలు కట్టాడు", "payment"],
+  for (const [u, ty] of [["తరుణ్ గారు 50 రూపాయలు కట్టాడు", "payment"],
     ["తరుణ్ 100 రూపాయలు తీసుకున్నాడు", "credit"], ["తరుణ్ దగ్గర 100 రూపాయలు బాకీ", "credit"], ["తరుణ్ 50 రూపాయలు చెల్లించాడు", "payment"]]) {
     p = A.parseEntry(u);
     eq("te inflection: " + u, [p.customer, p.type, p.isNew], ["తరుణ్", ty, false]);
@@ -60,6 +60,14 @@ const names = () => [...A.balances().values()].map((c) => c.name).sort();
   eq("verb not in new name", [p.customer, p.type], ["సురేష్", "payment"]);
   p = A.parseEntry("సురేష్ 70 రూపాయలు చెప్పాడు");
   eq("unknown te verb dropped", p.customer, "సురేష్");
+  // who gave to whom: unclear direction must ask, never default
+  seed([["తరుణ్", "credit", 200]]);
+  for (const u of ["నేను తరుణ్‌కి 50 రూపాయలు ఇచ్చాను", "తరుణ్‌కి 100 రూపాయలు ఇవ్వాలి", "తరుణ్‌కి 50 రూపాయలు ఇచ్చాడు", "తరుణ్ 50 రూపాయలు తీసుకున్నాను"]) {
+    p = A.parseEntry(u);
+    eq("direction unclear -> ask: " + u, [p.customer, p.type], ["తరుణ్", null]);
+  }
+  eq("customer owes (ఇవ్వాలి) is credit", A.parseEntry("తరుణ్ 100 రూపాయలు ఇవ్వాలి").type, "credit");
+  eq("customer gave is payment", A.parseEntry("తరుణ్ 100 రూపాయలు ఇచ్చాడు").type, "payment");
   // near-match to an existing customer is asked, never auto-merged or auto-created
   seed([["Tharun", "credit", 200]]);
   p = A.parseEntry("Tarun paid 50");
