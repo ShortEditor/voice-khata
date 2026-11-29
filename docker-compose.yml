@@ -3,3 +3,8 @@ services:
     build: .
     ports:
       - "3000:3000"
+    environment:
+      # Optional. Leave empty to run keyless (device voice and built-in rules only).
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - TTS_DISABLED=${TTS_DISABLED:-}
+      - AI_DISABLED=${AI_DISABLED:-}
