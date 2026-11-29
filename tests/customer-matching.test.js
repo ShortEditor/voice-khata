@@ -68,6 +68,26 @@ const names = () => [...A.balances().values()].map((c) => c.name).sort();
   }
   eq("customer owes (ఇవ్వాలి) is credit", A.parseEntry("తరుణ్ 100 రూపాయలు ఇవ్వాలి").type, "credit");
   eq("customer gave is payment", A.parseEntry("తరుణ్ 100 రూపాయలు ఇచ్చాడు").type, "payment");
+  // Ganesh's rule: "icchadu" = he paid (reduces what he owes); "ivvali" = he should give (he owes)
+  seed([["Tharun", "credit", 200], ["తరుణ్", "credit", 200]]);
+  const sem = [
+    ["Tharun 50 icchadu", "payment", "Tharun"], ["Tharun 50 rupayalu icchadu", "payment", "Tharun"], ["Tharun ichadu 50", "payment", "Tharun"],
+    ["Tharun 50 ichhadu", "payment", "Tharun"], ["Tharun 50 icchindi", "payment", "Tharun"], ["Tharun 50 kattadu", "payment", "Tharun"],
+    ["Tharun 100 ivvali", "credit", "Tharun"], ["Tharun 100 ivvaali", "credit", "Tharun"], ["Tharun daggara 100 ivvali", "credit", "Tharun"],
+    ["Tharun 100 tisukunnadu", "credit", "Tharun"], ["Tharun garu 100 ivvali", "credit", "Tharun"],
+    ["Tharunki 50 icchadu", null, "Tharun"], ["Tharun ki 50 icchadu", null, "Tharun"],
+    ["nenu Tharun ki 50 ichanu", null, "Tharun"], ["nenu Tharun ki 100 ivvali", null, "Tharun"],
+    ["Tharun 50 ivvaledu", null, "Tharun"], ["Tharun 50 icchaledu", null, "Tharun"],
+    ["naaku Tharun 50 icchadu", "payment", "Tharun"],
+    ["తరుణ్ 50 రూపాయలు ఇచ్చాడు", "payment", "తరుణ్"], ["తరుణ్ 50 ఇచ్చింది", "payment", "తరుణ్"], ["తరుణ్ 50 ఇచ్చారు", "payment", "తరుణ్"],
+    ["తరుణ్ 100 ఇవ్వాలి", "credit", "తరుణ్"], ["తరుణ్ 100 ఇవ్వాల్సి ఉంది", "credit", "తరుణ్"], ["తరుణ్ 100 తీసుకున్నాడు", "credit", "తరుణ్"],
+    ["తరుణ్ 50 ఇవ్వలేదు", null, "తరుణ్"], ["తరుణ్ 50 ఇవ్వడు", null, "తరుణ్"], ["నేను తరుణ్ 50 ఇచ్చాను", null, "తరుణ్"],
+    ["నాకు తరుణ్ 50 ఇచ్చాడు", "payment", "తరుణ్"],
+  ];
+  for (const [u, ty, cu] of sem) { p = A.parseEntry(u); eq("semantics: " + u, [p.type, p.customer], [ty, cu]); }
+  // a verb must never leak into a brand-new name either
+  seed([]);
+  for (const u of ["Suresh 50 icchadu", "Suresh 100 ivvali"]) { p = A.parseEntry(u); eq("tenglish new name clean: " + u, p.customer, "Suresh"); }
   // near-match to an existing customer is asked, never auto-merged or auto-created
   seed([["Tharun", "credit", 200]]);
   p = A.parseEntry("Tarun paid 50");
