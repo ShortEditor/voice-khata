@@ -59,9 +59,9 @@ const UI = {
     nothingPending: "Nothing is pending right now.",
     examples: 'Try: "Ramesh credit 200 rupees" - "Ramesh paid 150" - "how much does Ramesh owe?" - "undo"',
     noSupport: "This browser has no speech recognition. Please use Chrome or Edge.",
-    modeDevice: "Voice: this device's own voice", modeCloud: "Voice: Sarvam Bulbul (cloud)",
+    modeDevice: "Voice: device voice now, realistic voice when available", modeCloud: "Voice: Sarvam Bulbul (cloud)",
     modeFallback: "Cloud voice unavailable, using this device's voice",
-    foot: "Entries stay on this device. Wispr x Scaler Build for Bharat, theme: Everyday access for all.",
+    foot: "Entries are saved only on this device. Your browser's speech service may process what you say, and reply text (including customer names) is sent to Sarvam AI to make the voice. Wispr x Scaler Build for Bharat, theme: Everyday access for all.",
     youSaid: "Saved",
   },
   te: {
@@ -100,7 +100,7 @@ const UI = {
     noSupport: "ఈ బ్రౌజర్‌లో స్పీచ్ రెకగ్నిషన్ లేదు. Chrome లేదా Edge వాడండి.",
     modeDevice: "వాయిస్: ఈ ఫోన్ స్వంత వాయిస్", modeCloud: "వాయిస్: Sarvam Bulbul (క్లౌడ్)",
     modeFallback: "క్లౌడ్ వాయిస్ అందుబాటులో లేదు, ఈ ఫోన్ వాయిస్ వాడుతున్నాను",
-    foot: "ఎంట్రీలు ఈ పరికరంలోనే ఉంటాయి. Wispr x Scaler Build for Bharat.",
+    foot: "ఎంట్రీలు ఈ పరికరంలోనే సేవ్ అవుతాయి. మీరు చెప్పేది మీ బ్రౌజర్ స్పీచ్ సర్వీస్ ప్రాసెస్ చేయవచ్చు, వాయిస్ కోసం జవాబు టెక్స్ట్ (కస్టమర్ పేర్లతో సహా) Sarvam AI కి వెళ్తుంది. Wispr x Scaler Build for Bharat.",
     youSaid: "సేవ్",
   },
   hi: {
@@ -139,7 +139,7 @@ const UI = {
     noSupport: "इस ब्राउज़र में स्पीच रिकग्निशन नहीं है। Chrome या Edge इस्तेमाल करें।",
     modeDevice: "आवाज़: इस फ़ोन की अपनी आवाज़", modeCloud: "आवाज़: Sarvam Bulbul (क्लाउड)",
     modeFallback: "क्लाउड आवाज़ उपलब्ध नहीं, इस फ़ोन की आवाज़ इस्तेमाल हो रही है",
-    foot: "एंट्री सिर्फ इसी डिवाइस पर रहती हैं। Wispr x Scaler Build for Bharat.",
+    foot: "एंट्री सिर्फ इसी डिवाइस पर सेव होती हैं। आपकी बोली आपके ब्राउज़र की स्पीच सर्विस प्रोसेस कर सकती है, और आवाज़ के लिए जवाब का टेक्स्ट (ग्राहक नामों सहित) Sarvam AI को भेजा जाता है। Wispr x Scaler Build for Bharat.",
     youSaid: "सेव",
   },
 };
