@@ -1,231 +1,219 @@
-/* Voice Khata - a spoken daily ledger. All voice work happens in the browser.
+/* Voice Khata - a spoken customer ledger (katha) for small shops.
  *
- * Speech recognition: Web Speech API (SpeechRecognition / webkit prefix).
- * Spoken replies: speechSynthesis, best matching installed device voice.
- * Understanding: bounded rule-based parsing of everyday ledger phrasing in
- * English, Telugu and Hindi (amount + spent/received + optional party and
- * purpose). It is NOT open-ended language understanding: anything it cannot
- * parse gets an honest "I did not catch that" reply, and NOTHING is saved
- * until the user confirms the read-back entry by voice or tap.
+ * Input: Web Speech API (SpeechRecognition) in the browser.
+ * Output: optional cloud voice through our own /api/tts endpoint (Sarvam Bulbul,
+ * key kept on the server), otherwise the device's speechSynthesis voice. The
+ * screen always says which voice is in use.
+ * Understanding: bounded rule-based parsing of everyday ledger phrases in
+ * English, Telugu and Hindi. It is NOT open-ended language understanding:
+ * what it cannot parse gets an honest "I did not catch that", and nothing is
+ * saved until the entry is read back and confirmed by voice or tap.
  *
- * Scope, deliberately: daily expense and income entries with summaries.
- * No loans, debts, credit balances, money movement or bank connection.
- * Records live only in this browser's localStorage on this device.
+ * Ledger meaning (kept deliberately small):
+ *   credit  = the customer took goods on credit, so they owe more
+ *   payment = the customer paid, so they owe less
+ * balance = credits - payments, per customer. If the words do not say which
+ * one it is, the app ASKS; it never guesses. No money moves anywhere, no bank,
+ * no interest, no dates. Records live in this browser's localStorage only.
  */
-
 "use strict";
 
 const LOCALES = {
-  en: { recog: "en-IN", speech: "en-IN", label: "English" },
-  te: { recog: "te-IN", speech: "te-IN", label: "తెలుగు" },
-  hi: { recog: "hi-IN", speech: "hi-IN", label: "हिन्दी" },
+  en: { recog: "en-IN", speech: "en-IN" },
+  te: { recog: "te-IN", speech: "te-IN" },
+  hi: { recog: "hi-IN", speech: "hi-IN" },
 };
 
 const UI = {
   en: {
-    tagline: "Keep your daily accounts by voice, in your own language.",
-    langHeading: "1. Choose your language",
-    micHeading: "2. Speak an entry or ask for a summary",
-    micIdle: "Tap and speak",
-    micListening: "Listening... speak now",
+    tagline: "Your shop ledger, by voice",
+    micIdle: "Tap and speak", micListening: "Listening...",
     heard: "I heard",
-    ledgerHeading: "3. Today's ledger",
-    spentToday: "Spent today",
-    receivedToday: "Received today",
-    balance: "Balance (all days)",
-    emptyLedger: "No entries yet. Your saved entries will appear here.",
-    confirmAsk: "Shall I save this?",
-    confirmBtn: "Save it",
-    cancelBtn: "Discard",
-    saved: "Saved.",
-    discarded: "Discarded. Speak the entry again whenever you are ready.",
-    noAmount: "I did not catch an amount. Please say the entry again with a number, like: 200 rupees for milk.",
-    negativeAmount: "I cannot record a negative amount. Please say the amount as a positive number.",
-    notHeard: "I did not catch that. Please try again, a little louder.",
-    notUnderstood: "I can record daily expenses and income, and answer how much you spent or received. Please say an entry or ask for a summary.",
+    pendingLabel: "Total pending from customers",
+    pendingSub: (n) => (n === 0 ? "No customers yet" : n + (n === 1 ? " customer owes you" : " customers owe you")),
+    customersHeading: "Customers", recentHeading: "Recent entries",
+    emptyCustomers: "No customers yet. Say: Ramesh credit 200 rupees.",
+    emptyRecent: "Saved entries will appear here.",
+    confirmAsk: "Save this?", saveBtn: "Save", discardBtn: "Discard", creditBtn: "Credit", paymentBtn: "Payment",
+    saved: "Saved.", discarded: "Discarded. Say the entry again when you are ready.",
+    noAmount: "I did not catch an amount. Say it with a number, like: Ramesh credit 200 rupees.",
+    negativeAmount: "I cannot record a negative amount. Please say a positive number.",
+    notHeard: "I did not catch that. Please try again.",
+    notUnderstood: "I can add credit or payments for a customer, and tell you what a customer owes. Please say an entry or ask a question.",
+    needName: "Which customer is this for? Please say the name.",
+    askType: "Is this credit given, or a payment received? Say credit or payment.",
     confirmPromptVoice: "Say yes to save, or no to discard.",
-    yesWords: ["yes", "yeah", "yep", "ok", "okay", "save", "sure", "correct", "right", "haan", "ha", "sari", "sare"],
-    noWords: ["no", "nope", "cancel", "discard", "wrong", "nahi", "vaddu", "rad"],
+    yesWords: ["yes", "yeah", "yep", "ok", "okay", "save", "sure", "correct", "right", "haan", "sari"],
+    noWords: ["no", "nope", "cancel", "discard", "wrong", "nahi", "vaddu"],
     undoWords: ["undo", "remove last", "delete last"],
-    undone: "Removed the last entry.",
-    nothingToUndo: "There is nothing to undo.",
-    assumedSpent: "I heard this as money spent.",
-    summarySpent: (a) => `You spent ${a} rupees today.`,
-    summaryReceived: (a) => `You received ${a} rupees today.`,
-    summaryBalance: (a) => `Your balance so far is ${a} rupees.`,
-    summaryNone: "There are no entries yet.",
-    entrySpent: (amt, forWhat) => `Spent ${amt} rupees${forWhat ? " for " + forWhat : ""}`,
-    entryReceived: (amt, forWhat) => `Received ${amt} rupees${forWhat ? " for " + forWhat : ""}`,
-    partyTo: (p) => ` to ${p}`,
-    partyFrom: (p) => ` from ${p}`,
-    examples: 'Try: "spent 45 rupees on bus" - "received 500 from amma" - "how much did I spend today?" - "undo"',
-    noSupport: "This browser has no speech recognition. Please use Chrome or Edge on desktop or Android.",
-    storageNote: "Entries stay on this device only.",
+    undone: "Removed the last entry.", nothingToUndo: "There is nothing to undo.",
+    describeCredit: (n, a) => `Credit: ${n} owes ${a} rupees more`,
+    describePayment: (n, a) => `Payment: ${n} paid ${a} rupees`,
+    owes: (n, a) => `${n} owes you ${a} rupees.`,
+    advance: (n, a) => `${n} has paid ${a} rupees in advance.`,
+    settled: (n) => `${n} has nothing pending.`,
+    unknownCustomer: (n) => `I have no customer called ${n}.`,
+    totalOwed: (a, n) => `Total pending is ${a} rupees from ${n} customers.`,
+    nothingPending: "Nothing is pending right now.",
+    examples: 'Try: "Ramesh credit 200 rupees" - "Ramesh paid 150" - "how much does Ramesh owe?" - "undo"',
+    noSupport: "This browser has no speech recognition. Please use Chrome or Edge.",
+    modeDevice: "Voice: this device's own voice", modeCloud: "Voice: Sarvam Bulbul (cloud)",
+    modeFallback: "Cloud voice unavailable, using this device's voice",
+    foot: "Entries stay on this device. Wispr x Scaler Build for Bharat, theme: Everyday access for all.",
+    youSaid: "Saved",
   },
   te: {
-    tagline: "మీ రోజువారీ లెక్కలను మీ స్వంత భాషలో, గళంతో నమోదు చేసుకోండి.",
-    langHeading: "1. మీ భాషను ఎంచుకోండి",
-    micHeading: "2. ఎంట్రీ చెప్పండి లేదా సారాంశం అడగండి",
-    micIdle: "టాప్ చేసి మాట్లాడండి",
-    micListening: "వింటున్నాను... ఇప్పుడు మాట్లాడండి",
+    tagline: "మీ దుకాణం ఖాతా, గళంతో",
+    micIdle: "మాట్లాడండి", micListening: "వింటున్నాను...",
     heard: "నేను విన్నది",
-    ledgerHeading: "3. నేటి ఖాతా",
-    spentToday: "నేడు ఖర్చు",
-    receivedToday: "నేడు వచ్చినది",
-    balance: "మిగతా (మొత్తం)",
-    emptyLedger: "ఇంకా ఎంట్రీలు లేవు. సేవ్ చేసిన ఎంట్రీలు ఇక్కడ కనిపిస్తాయి.",
-    confirmAsk: "దీన్ని సేవ్ చేయమంటారా?",
-    confirmBtn: "సేవ్ చేయి",
-    cancelBtn: "వదిలేయి",
-    saved: "సేవ్ చేశాను.",
-    discarded: "వదిలేశాను. సిద్ధమైనప్పుడు ఎంట్రీని మళ్ళీ చెప్పండి.",
-    noAmount: "మొత్తం వినిపించలేదు. దయచేసి సంఖ్యతో మళ్ళీ చెప్పండి, ఉదాహరణకు: పాల కోసం 200 రూపాయలు.",
-    negativeAmount: "నెగటివ్ మొత్తాన్ని నమోదు చేయలేను. దయచేసి సానుకూల సంఖ్య చెప్పండి.",
-    notHeard: "నాకు వినిపించలేదు. దయచేసి కొంచెం గట్టిగా మళ్ళీ ప్రయత్నించండి.",
-    notUnderstood: "నేను రోజువారీ ఖర్చులు మరియు ఆదాయాన్ని నమోదు చేయగలను, ఖర్చు లేదా వచ్చిన మొత్తం చెప్పగలను. దయచేసి ఎంట్రీ చెప్పండి లేదా సారాంశం అడగండి.",
+    pendingLabel: "కస్టమర్ల నుండి మొత్తం బాకీ",
+    pendingSub: (n) => (n === 0 ? "ఇంకా కస్టమర్లు లేరు" : n + " మంది కస్టమర్లు బాకీ ఉన్నారు"),
+    customersHeading: "కస్టమర్లు", recentHeading: "ఇటీవలి ఎంట్రీలు",
+    emptyCustomers: "ఇంకా కస్టమర్లు లేరు. ఇలా చెప్పండి: రమేష్ ఖాతాలో 200 రూపాయలు బాకీ.",
+    emptyRecent: "సేవ్ చేసిన ఎంట్రీలు ఇక్కడ కనిపిస్తాయి.",
+    confirmAsk: "సేవ్ చేయమంటారా?", saveBtn: "సేవ్", discardBtn: "వదిలేయి", creditBtn: "బాకీ", paymentBtn: "జమ",
+    saved: "సేవ్ చేశాను.", discarded: "వదిలేశాను. సిద్ధమైనప్పుడు మళ్ళీ చెప్పండి.",
+    noAmount: "మొత్తం వినిపించలేదు. సంఖ్యతో చెప్పండి, ఉదాహరణకు: రమేష్ ఖాతాలో 200 రూపాయలు.",
+    negativeAmount: "నెగటివ్ మొత్తం నమోదు చేయలేను. సానుకూల సంఖ్య చెప్పండి.",
+    notHeard: "వినిపించలేదు. మళ్ళీ ప్రయత్నించండి.",
+    notUnderstood: "కస్టమర్‌కు బాకీ లేదా జమ నమోదు చేయగలను, ఎంత బాకీ ఉందో చెప్పగలను. ఎంట్రీ చెప్పండి లేదా ప్రశ్న అడగండి.",
+    needName: "ఏ కస్టమర్ కోసం? పేరు చెప్పండి.",
+    askType: "ఇది బాకీనా లేక జమనా? బాకీ లేదా జమ అని చెప్పండి.",
     confirmPromptVoice: "సేవ్ చేయాలంటే అవును, వద్దంటే వద్దు అని చెప్పండి.",
     yesWords: ["అవును", "సరే", "ఓకే", "సేవ్", "yes", "ok", "save"],
     noWords: ["వద్దు", "కాదు", "రద్దు", "no", "cancel"],
-    undoWords: ["అన్డూ", "చివరిది తీసేయి", "రద్దు చేయి"],
-    undone: "చివరి ఎంట్రీ తీసేశాను.",
-    nothingToUndo: "తీసేయడానికి ఏమీ లేదు.",
-    assumedSpent: "ఇది ఖర్చు అయినట్టు విన్నాను.",
-    summarySpent: (a) => `నేడు మీరు ${a} రూపాయలు ఖర్చు చేశారు.`,
-    summaryReceived: (a) => `నేడు మీకు ${a} రూపాయలు వచ్చాయి.`,
-    summaryBalance: (a) => `మీ మిగతా ఇప్పటివరకు ${a} రూపాయలు.`,
-    summaryNone: "ఇంకా ఎంట్రీలు లేవు.",
-    entrySpent: (amt, forWhat) => `${forWhat ? forWhat + " కోసం " : ""}${amt} రూపాయలు ఖర్చు`,
-    entryReceived: (amt, forWhat) => `${forWhat ? forWhat + " కోసం " : ""}${amt} రూపాయలు వచ్చాయి`,
-    partyTo: (p) => ` ${p}కి`,
-    partyFrom: (p) => ` ${p} నుండి`,
-    examples: 'ప్రయత్నించండి: "బస్ కోసం 45 రూపాయలు ఖర్చు చేశాను" - "అమ్మ నుండి 500 వచ్చాయి" - "నేడు ఎంత ఖర్చు చేశాను?"',
-    noSupport: "ఈ బ్రౌజర్‌లో స్పీచ్ రెకగ్నిషన్ లేదు. దయచేసి డెస్క్‌టాప్ లేదా ఆండ్రాయిడ్‌లో Chrome లేదా Edge వాడండి.",
-    storageNote: "ఎంట్రీలు ఈ పరికరంలోనే ఉంటాయి.",
+    undoWords: ["అన్డూ", "చివరిది తీసేయి", "undo"],
+    undone: "చివరి ఎంట్రీ తీసేశాను.", nothingToUndo: "తీసేయడానికి ఏమీ లేదు.",
+    describeCredit: (n, a) => `${n} ఖాతాలో ${a} రూపాయలు బాకీ`,
+    describePayment: (n, a) => `${n} నుండి ${a} రూపాయలు జమ`,
+    owes: (n, a) => `${n} మీకు ${a} రూపాయలు ఇవ్వాలి.`,
+    advance: (n, a) => `${n} ముందే ${a} రూపాయలు చెల్లించారు.`,
+    settled: (n) => `${n} ఖాతాలో బాకీ లేదు.`,
+    unknownCustomer: (n) => `${n} అనే కస్టమర్ లేరు.`,
+    totalOwed: (a, n) => `మొత్తం బాకీ ${a} రూపాయలు, ${n} మంది కస్టమర్లు.`,
+    nothingPending: "ఇప్పుడు ఏ బాకీ లేదు.",
+    examples: 'ప్రయత్నించండి: "రమేష్ ఖాతాలో 200 రూపాయలు బాకీ" - "రమేష్ 150 చెల్లించాడు" - "రమేష్ ఎంత బాకీ?" - "అన్డూ"',
+    noSupport: "ఈ బ్రౌజర్‌లో స్పీచ్ రెకగ్నిషన్ లేదు. Chrome లేదా Edge వాడండి.",
+    modeDevice: "వాయిస్: ఈ ఫోన్ స్వంత వాయిస్", modeCloud: "వాయిస్: Sarvam Bulbul (క్లౌడ్)",
+    modeFallback: "క్లౌడ్ వాయిస్ అందుబాటులో లేదు, ఈ ఫోన్ వాయిస్ వాడుతున్నాను",
+    foot: "ఎంట్రీలు ఈ పరికరంలోనే ఉంటాయి. Wispr x Scaler Build for Bharat.",
+    youSaid: "సేవ్",
   },
   hi: {
-    tagline: "अपने रोज़ के हिसाब अपनी भाषा में, आवाज़ से रखें।",
-    langHeading: "1. अपनी भाषा चुनें",
-    micHeading: "2. एंट्री बोलें या सारांश पूछें",
-    micIdle: "टैप करें और बोलें",
-    micListening: "सुन रहा हूँ... अब बोलिए",
+    tagline: "आपकी दुकान का खाता, आवाज़ से",
+    micIdle: "टैप करें और बोलें", micListening: "सुन रहा हूँ...",
     heard: "मैंने सुना",
-    ledgerHeading: "3. आज का खाता",
-    spentToday: "आज का खर्च",
-    receivedToday: "आज आया",
-    balance: "बैलेंस (कुल)",
-    emptyLedger: "अभी कोई एंट्री नहीं। सेव की गई एंट्री यहाँ दिखेंगी।",
-    confirmAsk: "क्या इसे सेव करूँ?",
-    confirmBtn: "सेव करें",
-    cancelBtn: "छोड़ दें",
-    saved: "सेव हो गया।",
-    discarded: "छोड़ दिया। तैयार होने पर एंट्री फिर से बोलें।",
-    noAmount: "रकम समझ नहीं आई। कृपया संख्या के साथ फिर से बोलें, जैसे: दूध के लिए 200 रुपये।",
-    negativeAmount: "ऋणात्मक रकम दर्ज नहीं कर सकता। कृपया धनात्मक संख्या बोलें।",
-    notHeard: "मुझे सुनाई नहीं दिया। कृपया थोड़ा ऊँचा दोबारा कहें।",
-    notUnderstood: "मैं रोज़ का खर्च और आमदनी दर्ज कर सकता हूँ, और बता सकता हूँ कि कितना खर्च या कितना आया। कृपया कोई एंट्री बोलें या सारांश पूछें।",
+    pendingLabel: "ग्राहकों से कुल बाकी",
+    pendingSub: (n) => (n === 0 ? "अभी कोई ग्राहक नहीं" : n + " ग्राहकों का बाकी है"),
+    customersHeading: "ग्राहक", recentHeading: "हाल की एंट्री",
+    emptyCustomers: "अभी कोई ग्राहक नहीं। बोलें: रमेश के खाते में 200 रुपये उधार।",
+    emptyRecent: "सेव की गई एंट्री यहाँ दिखेंगी।",
+    confirmAsk: "सेव करूँ?", saveBtn: "सेव", discardBtn: "छोड़ें", creditBtn: "उधार", paymentBtn: "जमा",
+    saved: "सेव हो गया।", discarded: "छोड़ दिया। तैयार होने पर फिर से बोलें।",
+    noAmount: "रकम समझ नहीं आई। संख्या के साथ बोलें, जैसे: रमेश के खाते में 200 रुपये उधार।",
+    negativeAmount: "ऋणात्मक रकम दर्ज नहीं कर सकता। धनात्मक संख्या बोलें।",
+    notHeard: "सुनाई नहीं दिया। फिर से कोशिश करें।",
+    notUnderstood: "मैं ग्राहक का उधार या जमा दर्ज कर सकता हूँ और बता सकता हूँ कि कितना बाकी है। एंट्री बोलें या सवाल पूछें।",
+    needName: "यह किस ग्राहक के लिए है? नाम बोलें।",
+    askType: "यह उधार है या जमा? उधार या जमा बोलें।",
     confirmPromptVoice: "सेव करने के लिए हाँ, छोड़ने के लिए नहीं कहें।",
     yesWords: ["हाँ", "हां", "ठीक", "सही", "सेव", "yes", "ok", "save", "theek"],
-    noWords: ["नहीं", "नहीं चाहिए", "रद्द", "छोड़", "no", "cancel", "nahi"],
-    undoWords: ["अंडू", "आखिरी हटाओ", "रद्द करो", "undo"],
-    undone: "आखिरी एंट्री हटा दी।",
-    nothingToUndo: "हटाने के लिए कुछ नहीं है।",
-    assumedSpent: "मैंने इसे खर्च समझा है।",
-    summarySpent: (a) => `आज आपने ${a} रुपये खर्च किए।`,
-    summaryReceived: (a) => `आज आपको ${a} रुपये मिले।`,
-    summaryBalance: (a) => `आपका बैलेंस अब तक ${a} रुपये है।`,
-    summaryNone: "अभी कोई एंट्री नहीं है।",
-    entrySpent: (amt, forWhat) => `${forWhat ? forWhat + " के लिए " : ""}${amt} रुपये खर्च`,
-    entryReceived: (amt, forWhat) => `${forWhat ? forWhat + " के लिए " : ""}${amt} रुपये मिले`,
-    partyTo: (p) => ` ${p} को`,
-    partyFrom: (p) => ` ${p} से`,
-    examples: 'कहकर देखें: "बस के लिए 45 रुपये खर्च" - "अम्मा से 500 मिले" - "आज कितना खर्च हुआ?" - "अंडू"',
-    noSupport: "इस ब्राउज़र में स्पीच रिकग्निशन नहीं है। कृपया डेस्कटॉप या Android पर Chrome या Edge इस्तेमाल करें।",
-    storageNote: "एंट्री सिर्फ इसी डिवाइस पर रहती हैं।",
+    noWords: ["नहीं", "रद्द", "छोड़", "no", "cancel", "nahi"],
+    undoWords: ["अंडू", "आखिरी हटाओ", "undo"],
+    undone: "आखिरी एंट्री हटा दी।", nothingToUndo: "हटाने के लिए कुछ नहीं है।",
+    describeCredit: (n, a) => `${n} के खाते में ${a} रुपये उधार`,
+    describePayment: (n, a) => `${n} से ${a} रुपये जमा`,
+    owes: (n, a) => `${n} को ${a} रुपये देने हैं।`,
+    advance: (n, a) => `${n} ने ${a} रुपये पहले ही दे रखे हैं।`,
+    settled: (n) => `${n} का कुछ बाकी नहीं है।`,
+    unknownCustomer: (n) => `${n} नाम का कोई ग्राहक नहीं है।`,
+    totalOwed: (a, n) => `कुल बाकी ${a} रुपये, ${n} ग्राहक।`,
+    nothingPending: "अभी कुछ बाकी नहीं है।",
+    examples: 'कहकर देखें: "रमेश के खाते में 200 रुपये उधार" - "रमेश ने 150 जमा किए" - "रमेश का कितना बाकी है?" - "अंडू"',
+    noSupport: "इस ब्राउज़र में स्पीच रिकग्निशन नहीं है। Chrome या Edge इस्तेमाल करें।",
+    modeDevice: "आवाज़: इस फ़ोन की अपनी आवाज़", modeCloud: "आवाज़: Sarvam Bulbul (क्लाउड)",
+    modeFallback: "क्लाउड आवाज़ उपलब्ध नहीं, इस फ़ोन की आवाज़ इस्तेमाल हो रही है",
+    foot: "एंट्री सिर्फ इसी डिवाइस पर रहती हैं। Wispr x Scaler Build for Bharat.",
+    youSaid: "सेव",
   },
 };
 
 /* ---------- parsing (bounded, rule-based) ---------- */
 
-const AMOUNT_RE = /(-?\d+(?:\.\d+)?)\s*(?:rupees?|rupaye|rupaya|rs\.?|₹|రూపాయలు|రూపాయి|రూపాయ్|रुपये|रुपया|रु)?/u;
-const NEGATIVE_HINT = /(^|\s)(minus|negative|माइनस|మైనస్)/u;
-
-const SPENT_WORDS = [
-  "spent", "spend", "paid", "pay", "gave", "give", "bought", "buy", "kharch", "kharcha", "diya", "diye",
-  "ఖర్చు", "ఇచ్చాను", "ఇచ్చా", "కొన్నాను", "పెట్టాను",
-  "खर्च", "दिया", "दिए", "दी", "खरीदा", "भरा",
-];
-const RECEIVED_WORDS = [
-  "received", "receive", "got", "earn", "earned", "income", "mil gaya", "aaya", "vachayi", "vacchina",
-  "వచ్చాయి", "వచ్చిన", "వచ్చింది", "సంపాదించాను",
-  "मिले", "मिला", "मिली", "आया", "आये", "आमदनी", "कमाया",
-];
-const QUERY_WORDS = [
-  "how much", "kitna", "kitne", "kitni", "total", "summary", "hisaab", "hisab", "balance",
-  "ఎంత", "ఎన్ని", "మొత్తం", "హిసాబ్", "బ్యాలెన్స్",
-  "कितना", "कितने", "कितनी", "कुल", "हिसाब", "बैलेंस", "कितनी आय",
-];
-const SPENT_QUERY_WORDS = ["spend", "spent", "kharch", "ఖర్చు", "खर्च"];
-const RECEIVED_QUERY_WORDS = ["receive", "received", "got", "income", "aaya", "వచ్చాయి", "వచ్చిన", "आया", "मिले", "आय"];
+const CREDIT_CUES = ["credit", "udhar", "udhaar", "baki", "baaki", "owes", "owe", "due", "on account", "katha", "khata",
+  "ఉద్దెర", "అప్పు", "బాకీ", "బాకి", "ఖాతా", "उधार", "बाकी", "खाते", "खाता"];
+const PAYMENT_CUES = ["paid", "pays", "payment", "repaid", "returned", "cleared", "settled", "jama", "received", "got from",
+  "చెల్లించ", "కట్టా", "కట్టి", "జమ", "తిరిగి", "चुका", "जमा", "वापस"];
+const QUERY_WORDS = ["how much", "kitna", "kitne", "balance", "total", "pending", "who owes", "ఎంత", "ఎన్ని", "మొత్తం",
+  "బ్యాలెన్స్", "कितना", "कितने", "बैलेंस", "कुल"];
+const STOP = new Set(["rupees", "rupee", "rupaye", "rupaya", "rs", "rs.", "₹", "for", "to", "from", "of", "in", "on", "the", "a", "an",
+  "add", "write", "put", "note", "ledger", "entry", "account", "his", "her", "he", "she", "please", "me", "my", "how", "much", "does", "do",
+  "is", "what", "whats", "show", "tell", "who", "has", "have", "hai", "ne", "ka", "ki", "ke", "ko", "se", "mein",
+  "రూపాయలు", "రూపాయి", "రూపాయల", "రాయి", "రాయండి", "చేయి", "చేయండి", "కి", "కు", "నుండి", "నుంచి", "లో", "ఇవ్వాలి", "ఉంది", "చెప్పు", "చెప్పండి", "ఎంత",
+  "किए", "किया", "किये", "करो", "करें", "दिया", "दिए", "gave", "took", "रुपये", "रुपया", "रु", "को", "से", "के", "की", "का", "में", "लिखो", "लिखें", "ने", "दो", "डालो", "जोड़ो", "है", "बताओ", "बताइए", "कितना", "कुल"]);
+const AMOUNT_RE = /(\d+(?:\.\d+)?)/;
+const NEGATIVE_HINT = /(^|\s)(minus|negative|माइनस|మైనస్)(\s|$)/u;
+const TE_SUFFIX = /(కి|కు|ని|తో|గారి|గారు)$/u;
 
 function includesAny(text, words) {
   const t = text.toLowerCase();
   return words.some((w) => t.includes(w.toLowerCase()));
 }
 
+function cleanNumbers(s) { return s.replace(/(\d),(?=\d{3}\b)/g, "$1"); }
+
+function detectType(lower) {
+  const c = includesAny(lower, CREDIT_CUES), p = includesAny(lower, PAYMENT_CUES);
+  if (c && !p) return "credit";
+  if (p && !c) return "payment";
+  return null; // none or both: ask, never guess
+}
+
+function isCueToken(tok) {
+  const l = tok.toLowerCase();
+  for (const c of [...CREDIT_CUES, ...PAYMENT_CUES]) {
+    const cl = c.toLowerCase();
+    if (/^[a-z.]+$/.test(cl)) { if (l === cl) return true; }
+    else if (l.startsWith(cl) || (cl.length >= 3 && l.includes(cl))) return true;
+  }
+  return false;
+}
+
+function extractName(raw, amountText) {
+  let s = cleanNumbers(raw);
+  if (amountText) s = s.replace(amountText, " ");
+  s = s.replace(/\bon account\b|\bgot from\b|\bwho owes\b|\bhow much\b/gi, " ");
+  const toks = s.split(/[\s,.?!]+/u).filter(Boolean);
+  const keep = [];
+  for (let tok of toks) {
+    const l = tok.toLowerCase();
+    if (STOP.has(l) || isCueToken(tok) || /^\d/.test(tok)) continue;
+    if (QUERY_WORDS.some((q) => l === q)) continue;
+    if (/[\u0C00-\u0C7F]/.test(tok)) { const t2 = tok.replace(TE_SUFFIX, ""); if (t2.length >= 2) tok = t2; }
+    keep.push(tok);
+  }
+  if (!keep.length) return null;
+  const name = keep.slice(0, 2).join(" ");
+  return name.replace(/^[a-z]/, (c) => c.toUpperCase()).replace(/ ([a-z])/g, (m, c) => " " + c.toUpperCase());
+}
+
 function parseEntry(text) {
-  const raw = text.trim();
+  const raw = cleanNumbers(text.trim());
   const lower = raw.toLowerCase();
-  if (NEGATIVE_HINT.test(lower) || /-\d/.test(raw)) return { kind: "error", reason: "negative" };
+  if (NEGATIVE_HINT.test(lower) || /-\s?\d/.test(raw)) return { kind: "error", reason: "negative" };
   const m = raw.match(AMOUNT_RE);
   if (!m) return { kind: "error", reason: "noAmount" };
   const amount = parseFloat(m[1]);
-  if (!isFinite(amount) || amount <= 0) return { kind: "error", reason: amount < 0 ? "negative" : "noAmount" };
-
-  const isReceived = includesAny(lower, RECEIVED_WORDS);
-  const isSpent = includesAny(lower, SPENT_WORDS);
-  let dir, assumed = false;
-  if (isReceived && !isSpent) dir = "received";
-  else if (isSpent && !isReceived) dir = "spent";
-  else { dir = "spent"; assumed = true; } // both or neither matched: say spent, flag as an explicit assumption
-
-  // party: word(s) before ko/को/కి/కు, or after to/from/se/से/నుండి
-  let party = null, partyDir = null, partySpan = null;
-  let pm = raw.match(/([\p{L}\p{M}][\p{L}\p{M} .]*?)\s*(?:ko|को|కి|కు)(?=\s|$)/u);
-  if (pm && !/^\d/.test(pm[1].trim())) { party = pm[1].trim(); partyDir = "to"; partySpan = pm[0]; }
-  if (!party) {
-    pm = raw.match(/([\p{L}\p{M}][\p{L}\p{M} .]*?)\s*(?:se|से|నుండి|నుంచి)(?=\s|$)/u);
-    if (pm && !/^\d/.test(pm[1].trim()) && pm[1].trim().length > 1) { party = pm[1].trim(); partyDir = "from"; partySpan = pm[0]; }
-  }
-  if (!party) {
-    pm = raw.match(/(?:from|సే)\s+([\p{L}\p{M}][\p{L}\p{M} ]*?)(?=\s|$)/u);
-    if (pm && pm[1].trim().length > 1) { party = pm[1].trim(); partyDir = "from"; partySpan = pm[0]; }
-  }
-
-  // purpose: work on a cleaned copy - amount, party phrase, pronouns and
-  // direction tokens removed - then take what follows for/on (EN) or what
-  // precedes ke liye/के लिए/కోసం (HI/TE).
-  let cleaned = raw.replace(m[0], " ");
-  if (partySpan) cleaned = cleaned.replace(partySpan, " ");
-  const stopTokens = new Set([...SPENT_WORDS, ...RECEIVED_WORDS, "i", "me", "my", "mine", "ne", "main", "నేను", "నే", "मैंने", "मैं", "मुझे"].map((w) => w.toLowerCase()));
-  cleaned = cleaned.split(/\s+/).filter((tok) => tok && !stopTokens.has(tok.toLowerCase())).join(" ").trim();
-  let purpose = null;
-  let qm = cleaned.match(/(?:for|on)\s+([\p{L}\p{M}\p{N} ]+)$/u);
-  if (qm) purpose = qm[1].trim();
-  if (!purpose) {
-    qm = cleaned.match(/([\p{L}\p{M}\p{N} ]+?)\s*(?:కోసం|के लिए|ke liye|లिए)/u);
-    if (qm) purpose = qm[1].trim();
-  }
-
-  return { kind: "entry", amount, dir, party, partyDir, purpose, assumed, raw };
+  if (!isFinite(amount) || amount <= 0) return { kind: "error", reason: "noAmount" };
+  return { kind: "entry", amount, type: detectType(lower), customer: extractName(raw, m[0]), raw };
 }
 
 function isQuery(text) {
   const t = text.toLowerCase();
-  if (!includesAny(t, QUERY_WORDS)) return null;
-  if (includesAny(t, RECEIVED_QUERY_WORDS) && !includesAny(t, SPENT_QUERY_WORDS)) return "received";
-  if (includesAny(t, SPENT_QUERY_WORDS)) return "spent";
-  if (includesAny(t, ["balance", "బ్యాలెన్స్", "बैलेंस", "మిగతా"])) return "balance";
-  return "spent";
+  if (/\d/.test(t)) return null;
+  const hasQ = includesAny(t, QUERY_WORDS) || /\b(owe|owes)\b/.test(t) || /(ఎంత|कितना|कितने|बाकी)/u.test(t);
+  if (!hasQ) return null;
+  return { customer: extractName(text, null) };
 }
 
 function isYes(text, t) {
@@ -241,17 +229,19 @@ function isUndo(text, t) {
   return t.undoWords.some((w) => l.includes(w.toLowerCase()));
 }
 
-/* ---------- state ---------- */
+/* ---------- state and ledger ---------- */
 
 const state = {
   lang: "en",
   recognizing: false,
   phase: "idle", // idle | listening-entry | confirming | listening-confirm
-  pending: null, // parsed entry awaiting confirmation
+  pending: null,
   entries: [],
+  activeRec: null,
+  ttsMode: "device", // device | cloud | fallback
+  ttsOff: false,
 };
-
-const STORE_KEY = "voice-khata-entries-v1";
+const STORE_KEY = "voice-khata-ledger-v2";
 const $ = (id) => document.getElementById(id);
 
 function loadEntries() {
@@ -262,21 +252,34 @@ function loadEntries() {
   } catch (e) { state.entries = []; }
 }
 function persist() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state.entries)); } catch (e) { /* storage full/blocked: session-only */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state.entries)); } catch (e) { /* session-only */ }
 }
+const keyOf = (n) => n.trim().toLowerCase();
 
-function isToday(ts) {
-  const d = new Date(ts), n = new Date();
-  return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+function balances() {
+  const map = new Map();
+  for (const e of state.entries) {
+    const k = keyOf(e.customer);
+    const cur = map.get(k) || { name: e.customer, balance: 0, last: 0 };
+    cur.balance += e.type === "credit" ? e.amount : -e.amount;
+    cur.last = Math.max(cur.last, e.ts);
+    map.set(k, cur);
+  }
+  return map;
+}
+function findCustomer(name) {
+  const map = balances();
+  const k = keyOf(name);
+  if (map.has(k)) return map.get(k);
+  const hits = [...map.values()].filter((c) => keyOf(c.name).startsWith(k) || k.startsWith(keyOf(c.name)));
+  return hits.length === 1 ? hits[0] : null;
 }
 function totals() {
-  let spent = 0, received = 0, allSpent = 0, allReceived = 0;
-  for (const e of state.entries) {
-    if (e.dir === "spent") { allSpent += e.amount; if (isToday(e.ts)) spent += e.amount; }
-    else { allReceived += e.amount; if (isToday(e.ts)) received += e.amount; }
-  }
-  return { spent, received, balance: allReceived - allSpent };
+  let owed = 0, count = 0;
+  for (const c of balances().values()) if (c.balance > 0) { owed += c.balance; count++; }
+  return { owed, count };
 }
+const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
 /* ---------- speech ---------- */
 
@@ -286,18 +289,62 @@ function pickVoice(locale) {
   return voices.find((v) => v.lang === locale) || voices.find((v) => v.lang && v.lang.startsWith(prefix)) || null;
 }
 
-function speak(text, { onend } = {}) {
+function speakDevice(text) {
   return new Promise((resolve) => {
-    if (!window.speechSynthesis) { if (onend) onend(); resolve(); return; }
+    if (!window.speechSynthesis) { resolve(); return; }
     const u = new SpeechSynthesisUtterance(text);
     const locale = LOCALES[state.lang].speech;
     u.lang = locale;
     const v = pickVoice(locale);
     if (v) u.voice = v;
-    u.onend = () => { if (onend) onend(); resolve(); };
-    u.onerror = () => { if (onend) onend(); resolve(); };
+    u.onend = () => resolve();
+    u.onerror = () => resolve();
     speechSynthesis.speak(u);
   });
+}
+
+async function speakCloud(text) {
+  const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 7000) : null;
+  try {
+    const r = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang: state.lang }),
+      signal: ctl ? ctl.signal : undefined,
+    });
+    if (!r.ok) { if (r.status !== 429) state.ttsOff = true; return false; }
+    const j = await r.json();
+    if (!j || !j.audio) return false;
+    const audio = new Audio("data:" + (j.mime || "audio/wav") + ";base64," + j.audio);
+    await new Promise((resolve, reject) => {
+      audio.onended = resolve;
+      audio.onerror = reject;
+      audio.play().catch(reject);
+    });
+    return true;
+  } catch (e) {
+    state.ttsOff = true;
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function speak(text) {
+  if (!state.ttsOff && typeof fetch === "function") {
+    const ok = await speakCloud(text.slice(0, 200));
+    if (ok) { setMode("cloud"); return; }
+    setMode("fallback");
+  }
+  await speakDevice(text);
+}
+
+function setMode(mode) {
+  state.ttsMode = mode;
+  const t = UI[state.lang];
+  const el = $("voice-mode");
+  if (el) el.textContent = mode === "cloud" ? t.modeCloud : mode === "fallback" ? t.modeFallback : t.modeDevice;
 }
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -329,14 +376,16 @@ function listenOnce() {
     try { rec.start(); } catch (e) { done(null); }
   });
 }
+function stopListening() {
+  try { if (state.activeRec && state.activeRec.abort) state.activeRec.abort(); } catch (e) { /* ignore */ }
+}
 
 /* ---------- flow ---------- */
 
 function describeEntry(e, t) {
-  const amt = e.amount % 1 === 0 ? e.amount : e.amount.toFixed(2);
-  let s = e.dir === "spent" ? t.entrySpent(amt, e.purpose) : t.entryReceived(amt, e.purpose);
-  if (e.party) s += e.partyDir === "from" ? t.partyFrom(e.party) : t.partyTo(e.party);
-  return s;
+  const amt = fmt(e.amount);
+  const who = e.customer || "?";
+  return e.type === "credit" ? t.describeCredit(who, amt) : t.describePayment(who, amt);
 }
 
 function showReply(text, cls) {
@@ -348,33 +397,47 @@ function showReply(text, cls) {
   box.appendChild(p);
 }
 
+function addButtons(box, defs) {
+  const row = document.createElement("div");
+  row.className = "actions";
+  for (const d of defs) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = d.id;
+    b.textContent = d.label;
+    if (d.primary) b.className = "primary";
+    b.addEventListener("click", d.onClick);
+    row.appendChild(b);
+  }
+  box.appendChild(row);
+}
+
+const tappable = () => state.phase === "confirming" || state.phase === "listening-confirm";
+
 function showConfirmUI(e, t) {
   const box = $("reply-box");
   box.innerHTML = "";
   const p = document.createElement("p");
-  p.className = "ok";
-  p.textContent = describeEntry(e, t) + ". " + (e.assumed ? t.assumedSpent + " " : "") + t.confirmAsk;
+  if (!e.type) p.textContent = (e.customer ? e.customer + ": " : "") + fmt(e.amount) + ". " + t.askType;
+  else p.textContent = describeEntry(e, t) + ". " + t.confirmAsk;
   box.appendChild(p);
-  const row = document.createElement("div");
-  row.className = "lang-row";
-  row.style.marginTop = "10px";
-  const yes = document.createElement("button");
-  yes.className = "lang-btn";
-  yes.id = "confirm-yes";
-  yes.textContent = t.confirmBtn;
-  yes.addEventListener("click", () => { if (state.phase === "confirming" || state.phase === "listening-confirm") savePending(); });
-  const no = document.createElement("button");
-  no.className = "lang-btn";
-  no.id = "confirm-no";
-  no.textContent = t.cancelBtn;
-  no.addEventListener("click", () => { if (state.phase === "confirming" || state.phase === "listening-confirm") discardPending(); });
-  row.appendChild(yes);
-  row.appendChild(no);
-  box.appendChild(row);
+  if (!e.type) {
+    addButtons(box, [
+      { id: "pick-credit", label: t.creditBtn, primary: true, onClick: () => { if (tappable()) chooseType("credit"); } },
+      { id: "pick-payment", label: t.paymentBtn, onClick: () => { if (tappable()) chooseType("payment"); } },
+    ]);
+  } else {
+    addButtons(box, [
+      { id: "confirm-yes", label: t.saveBtn, primary: true, onClick: () => { if (tappable()) savePending(); } },
+      { id: "confirm-no", label: t.discardBtn, onClick: () => { if (tappable()) discardPending(); } },
+    ]);
+  }
 }
 
-function stopListening() {
-  try { if (state.activeRec && state.activeRec.abort) state.activeRec.abort(); } catch (e) { /* ignore */ }
+async function chooseType(type) {
+  stopListening();
+  if (!state.pending) return;
+  await beginConfirm({ ...state.pending, type });
 }
 
 async function savePending() {
@@ -383,10 +446,10 @@ async function savePending() {
   const e = state.pending;
   state.pending = null;
   state.phase = "idle";
-  if (!e) return;
-  state.entries.push({ ts: Date.now(), amount: e.amount, dir: e.dir, party: e.party, partyDir: e.partyDir, purpose: e.purpose, raw: e.raw });
+  if (!e || !e.type || !e.customer) return;
+  state.entries.push({ ts: Date.now(), customer: e.customer, type: e.type, amount: e.amount, raw: e.raw });
   persist();
-  renderLedger();
+  render();
   showReply(t.saved + " " + describeEntry(e, t), "ok");
   await speak(t.saved);
 }
@@ -400,6 +463,36 @@ async function discardPending() {
   await speak(t.discarded);
 }
 
+async function askName(parsed) {
+  const t = UI[state.lang];
+  state.pending = parsed;
+  state.phase = "confirming";
+  showReply(t.needName, "err");
+  await speak(t.needName);
+  if (state.phase !== "confirming") return;
+  state.phase = "listening-confirm";
+  const answer = await listenOnce();
+  if (state.phase !== "listening-confirm") return;
+  state.phase = "confirming";
+  await handleTranscript(answer);
+}
+
+async function beginConfirm(parsed) {
+  const t = UI[state.lang];
+  state.pending = parsed;
+  state.phase = "confirming";
+  if (!parsed.customer) { await askName(parsed); return; }
+  showConfirmUI(parsed, t);
+  const say = parsed.type ? describeEntry(parsed, t) + ". " + t.confirmAsk + " " + t.confirmPromptVoice : fmt(parsed.amount) + ". " + t.askType;
+  await speak(say);
+  if (state.phase !== "confirming") return; // user tapped while it spoke
+  state.phase = "listening-confirm";
+  const answer = await listenOnce();
+  if (state.phase !== "listening-confirm") return; // user tapped while it listened
+  state.phase = "confirming";
+  await handleTranscript(answer);
+}
+
 async function handleTranscript(text) {
   const t = UI[state.lang];
   if (!text) {
@@ -410,27 +503,41 @@ async function handleTranscript(text) {
   $("heard-text").textContent = t.heard + ': "' + text + '"';
 
   if (state.phase === "confirming") {
-    if (isYes(text, t)) { await savePending(); return; }
-    // an amount in the answer means a correction, even after a "no" (e.g. "no, 50"):
-    // merge with the pending entry, keeping its direction/party/purpose unless restated
-    const parsed = parseEntry(text);
-    if (parsed.kind === "entry") {
-      const base = state.pending || {};
-      const merged = {
-        ...parsed,
-        dir: parsed.assumed && base.dir ? base.dir : parsed.dir,
-        assumed: parsed.assumed && base.dir ? false : parsed.assumed,
-        party: parsed.party != null ? parsed.party : (base.party != null ? base.party : null),
-        partyDir: parsed.partyDir != null ? parsed.partyDir : (base.partyDir != null ? base.partyDir : null),
-        purpose: parsed.purpose != null ? parsed.purpose : (base.purpose != null ? base.purpose : null),
-      };
-      await beginConfirm(merged);
+    const p = state.pending;
+    if (isYes(text, t)) {
+      if (p && p.type && p.customer) { await savePending(); return; }
+      await beginConfirm(p); // not ready to save yet: ask for what is missing
       return;
     }
+    // an amount in the answer is a correction, even after "no" (e.g. "no, 50")
+    if (/\d/.test(text) && p) {
+      const corr = parseEntry(text.replace(/^\s*(no|nope|नहीं|వద్దు|కాదు)[,.\s]+/iu, ""));
+      if (corr.kind === "entry") {
+        await beginConfirm({ ...corr, customer: corr.customer || p.customer, type: corr.type || p.type });
+        return;
+      }
+    }
     if (isNo(text, t)) { await discardPending(); return; }
+    // missing customer: the answer may just be a name (no amount)
+    if (p && !p.customer && !/\d/.test(text)) {
+      const nm = extractName(text, null);
+      if (nm) { await beginConfirm({ ...p, customer: nm, type: p.type || detectType(text.toLowerCase()) }); return; }
+    }
+    // a type word alone picks credit/payment for the pending entry
+    if (p && !/\d/.test(text)) {
+      const ty = detectType(text.toLowerCase());
+      if (ty) { await beginConfirm({ ...p, type: ty }); return; }
+    }
+    // an amount in the answer is a correction (even after "no, 50")
+    const parsed = parseEntry(text);
+    if (parsed.kind === "entry" && p) {
+      await beginConfirm({ ...parsed, customer: parsed.customer || p.customer, type: parsed.type || p.type });
+      return;
+    }
     await speak(t.confirmPromptVoice);
     state.phase = "listening-confirm";
     const again = await listenOnce();
+    if (state.phase !== "listening-confirm") return;
     state.phase = "confirming";
     await handleTranscript(again);
     return;
@@ -440,7 +547,7 @@ async function handleTranscript(text) {
     if (!state.entries.length) { showReply(t.nothingToUndo, "err"); await speak(t.nothingToUndo); return; }
     state.entries.pop();
     persist();
-    renderLedger();
+    render();
     showReply(t.undone, "ok");
     await speak(t.undone);
     return;
@@ -448,12 +555,17 @@ async function handleTranscript(text) {
 
   const q = isQuery(text);
   if (q) {
-    const tt = totals();
     let msg;
-    if (!state.entries.length) msg = t.summaryNone;
-    else if (q === "received") msg = t.summaryReceived(tt.received) + " " + t.summaryBalance(tt.balance);
-    else if (q === "balance") msg = t.summaryBalance(tt.balance);
-    else msg = t.summarySpent(tt.spent) + " " + t.summaryBalance(tt.balance);
+    if (q.customer) {
+      const c = findCustomer(q.customer);
+      if (!c) msg = t.unknownCustomer(q.customer);
+      else if (c.balance > 0) msg = t.owes(c.name, fmt(c.balance));
+      else if (c.balance < 0) msg = t.advance(c.name, fmt(-c.balance));
+      else msg = t.settled(c.name);
+    } else {
+      const tt = totals();
+      msg = tt.count ? t.totalOwed(fmt(tt.owed), tt.count) : t.nothingPending;
+    }
     showReply(msg, "ok");
     await speak(msg);
     return;
@@ -469,26 +581,9 @@ async function handleTranscript(text) {
   await beginConfirm(parsed);
 }
 
-async function beginConfirm(parsed) {
-  const t = UI[state.lang];
-  state.pending = parsed;
-  state.phase = "confirming";
-  showConfirmUI(parsed, t);
-  const say = describeEntry(parsed, t) + ". " + (parsed.assumed ? t.assumedSpent + " " : "") + t.confirmAsk + " " + t.confirmPromptVoice;
-  await speak(say);
-  // voice confirmation: one more listen; tap buttons remain available the whole time
-  if (state.phase !== "confirming") return; // user tapped while it spoke
-  state.phase = "listening-confirm";
-  const answer = await listenOnce();
-  if (state.phase !== "listening-confirm") return; // user tapped while it listened
-  state.phase = "confirming";
-  await handleTranscript(answer);
-}
-
 async function onMic() {
   if (state.recognizing || state.phase === "listening-entry" || state.phase === "listening-confirm") return;
   if (state.phase === "confirming") {
-    // mid-confirmation tap: listen for the answer
     state.phase = "listening-confirm";
     const answer = await listenOnce();
     if (state.phase !== "listening-confirm") return;
@@ -512,69 +607,71 @@ function paintMic() {
   $("mic-label").textContent = state.recognizing ? t.micListening : t.micIdle;
 }
 
-function renderLedger() {
+function row(html, cls) {
+  const li = document.createElement("li");
+  if (cls) li.className = cls;
+  li.innerHTML = html;
+  return li;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function render() {
   const t = UI[state.lang];
   const tt = totals();
-  $("totals").innerHTML =
-    `<span class="debit">${t.spentToday}: ₹${tt.spent}</span>` +
-    `<span class="credit">${t.receivedToday}: ₹${tt.received}</span>` +
-    `<span>${t.balance}: ₹${tt.balance}</span>`;
-  const list = $("ledger-list");
-  list.innerHTML = "";
-  const todays = state.entries.filter((e) => isToday(e.ts)).slice(-15).reverse();
-  if (!todays.length) {
-    const li = document.createElement("li");
-    li.className = "meta";
-    li.textContent = t.emptyLedger;
-    list.appendChild(li);
-    return;
+  $("pending-label").textContent = t.pendingLabel;
+  $("pending-total").textContent = "\u20B9" + fmt(tt.owed);
+  $("pending-sub").textContent = t.pendingSub(tt.count);
+  $("customers-heading").textContent = t.customersHeading;
+  $("recent-heading").textContent = t.recentHeading;
+  const cl = $("customer-list");
+  cl.innerHTML = "";
+  const customers = [...balances().values()].sort((a, b) => b.last - a.last);
+  if (!customers.length) cl.appendChild(row(esc(t.emptyCustomers), "empty"));
+  for (const c of customers) {
+    const cls = c.balance > 0 ? "owe" : "paid";
+    const val = c.balance > 0 ? "\u20B9" + fmt(c.balance) : c.balance < 0 ? "+\u20B9" + fmt(-c.balance) : "\u20B90";
+    cl.appendChild(row(`<span class="name">${esc(c.name)}</span><span class="${cls}">${val}</span>`));
   }
-  for (const e of todays) {
-    const li = document.createElement("li");
-    const what = e.dir === "spent" ? t.entrySpent(e.amount, e.purpose) : t.entryReceived(e.amount, e.purpose);
-    const party = e.party ? (e.partyDir === "from" ? t.partyFrom(e.party) : t.partyTo(e.party)) : "";
+  const rl = $("recent-list");
+  rl.innerHTML = "";
+  const recent = state.entries.slice(-6).reverse();
+  if (!recent.length) rl.appendChild(row(esc(t.emptyRecent), "empty"));
+  for (const e of recent) {
     const time = new Date(e.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    li.innerHTML = `<span>${what}${party} <span class="meta">${time}</span></span>` +
-      `<span class="${e.dir === "spent" ? "amt-debit" : "amt-credit"}">${e.dir === "spent" ? "-" : "+"}₹${e.amount}</span>`;
-    list.appendChild(li);
+    const sign = e.type === "credit" ? "" : "-";
+    rl.appendChild(row(
+      `<span class="name">${esc(e.customer)}<span class="meta">${esc(e.type === "credit" ? t.creditBtn : t.paymentBtn)} - ${time}</span></span>` +
+      `<span class="${e.type === "credit" ? "owe" : "paid"}">${sign}\u20B9${fmt(e.amount)}</span>`));
   }
 }
 
 function setLanguage(lang) {
   state.lang = lang;
   const t = UI[lang];
-  document.querySelectorAll(".lang-btn[data-lang]").forEach((b) => {
-    b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
-  });
+  document.documentElement.lang = lang;
+  document.querySelectorAll(".seg-btn[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   $("tagline").textContent = t.tagline;
-  $("lang-heading").textContent = t.langHeading;
-  $("mic-heading").textContent = t.micHeading;
-  $("ledger-heading").textContent = t.ledgerHeading;
   $("examples").textContent = t.examples;
+  $("foot-note").textContent = t.foot;
   $("heard-text").textContent = "";
   $("reply-box").innerHTML = "";
   state.pending = null;
   state.phase = "idle";
+  setMode(state.ttsMode);
   paintMic();
-  renderLedger();
+  render();
 }
 
 function checkSupport() {
   const hint = $("speech-support-hint");
-  if (!Recognition) {
-    hint.textContent = UI.en.noSupport;
-    $("mic-btn").disabled = true;
-    return;
-  }
+  if (!Recognition) { hint.textContent = UI.en.noSupport; $("mic-btn").disabled = true; return; }
   hint.textContent = "";
   if (window.speechSynthesis) speechSynthesis.getVoices();
 }
 
 function init() {
   loadEntries();
-  document.querySelectorAll(".lang-btn[data-lang]").forEach((b) => {
-    b.addEventListener("click", () => setLanguage(b.dataset.lang));
-  });
+  document.querySelectorAll(".seg-btn[data-lang]").forEach((b) => b.addEventListener("click", () => setLanguage(b.dataset.lang)));
   $("mic-btn").addEventListener("click", onMic);
   setLanguage("en");
   checkSupport();
