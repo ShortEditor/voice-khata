@@ -3,48 +3,59 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Voice Khata - speak your daily accounts</title>
+<meta name="theme-color" content="#0b5d4b">
+<title>Voice Khata - speak your shop ledger</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="wrap">
-  <header>
-    <h1>Voice Khata</h1>
-    <p id="tagline" class="tagline"></p>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">&#8377;</span>
+      <div>
+        <h1>Voice Khata</h1>
+        <p id="tagline" class="tagline"></p>
+      </div>
+    </div>
+    <div class="seg" role="group" aria-label="Language">
+      <button class="seg-btn" data-lang="en" aria-pressed="true">EN</button>
+      <button class="seg-btn" data-lang="te" aria-pressed="false">తెలుగు</button>
+      <button class="seg-btn" data-lang="hi" aria-pressed="false">हिन्दी</button>
+    </div>
   </header>
 
-  <section class="card">
-    <h2 id="lang-heading"></h2>
-    <div class="lang-row">
-      <button class="lang-btn" data-lang="en" aria-pressed="true">English</button>
-      <button class="lang-btn" data-lang="te" aria-pressed="false">తెలుగు</button>
-      <button class="lang-btn" data-lang="hi" aria-pressed="false">हिन्दी</button>
-    </div>
+  <section class="summary" aria-live="polite">
+    <p class="label" id="pending-label"></p>
+    <p class="big" id="pending-total">&#8377;0</p>
+    <p class="sub" id="pending-sub"></p>
   </section>
 
-  <section class="card">
-    <h2 id="mic-heading"></h2>
-    <button id="mic-btn" type="button">
-      <span class="mic-icon">&#127908;</span>
+  <section class="talk">
+    <button id="mic-btn" type="button" class="mic">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg>
       <span id="mic-label"></span>
     </button>
     <p id="heard-text" class="heard"></p>
     <div id="reply-box" class="reply" aria-live="polite"></div>
     <p id="examples" class="examples"></p>
     <p id="speech-support-hint" class="hint"></p>
+    <p id="voice-mode" class="mode"></p>
   </section>
 
-  <section class="card">
-    <h2 id="ledger-heading"></h2>
-    <div id="totals" class="totals"></div>
-    <ul id="ledger-list" class="ledger"></ul>
+  <section class="panel">
+    <h2 id="customers-heading"></h2>
+    <ul id="customer-list" class="rows"></ul>
+  </section>
+
+  <section class="panel">
+    <h2 id="recent-heading"></h2>
+    <ul id="recent-list" class="rows"></ul>
   </section>
 
   <footer class="foot">
-    <p>Round 2 build - Wispr x Scaler Hackathon (Build for Bharat), theme: Everyday access for all.
-    Voice runs in the browser (Web Speech API); records stay on this device. No API keys, no serverside AI.</p>
+    <p id="foot-note"></p>
   </footer>
-</main>
+</div>
 <script src="app.js"></script>
 </body>
 </html>
