@@ -69,6 +69,12 @@ const reply = () => (els["reply-box"].children || []).map((c) => c.textContent).
   eq("matched by id (second customer)", p.customer, "Ramesh Kumar");
   // nothing is saved by the AI step: the entry list is unchanged
   eq("AI step saves nothing", A.state.entries.length, 2);
+  // romanised Telugu filler is not part of a name
+  seed([]);
+  p = A.parseEntry("Anil 80 baaki undi");
+  eq("filler 'undi' not in name", [p.customer, p.type, p.amount], ["Anil", "credit", 80]);
+  p = A.parseEntry("Anna 80 baaki undi");
+  eq("real name Anna kept", p.customer, "Anna");
   // ---- edge cases ----
   // more than 30 customers: only the first 30 are sent, ids never exceed c30
   seed(Array.from({ length: 40 }, (_, i) => ["Cust" + (i + 1), "credit", 1]));
