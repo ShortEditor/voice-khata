@@ -57,6 +57,7 @@ async function handler(req, res) {
       method: "POST",
       headers: { "Content-Type": "application/json", "api-subscription-key": key },
       body: JSON.stringify({ text: v.text, language_code: v.language_code, model: "bulbul:v3", speaker: "priya" }),
+      signal: AbortSignal.timeout(8000),
     });
     if (!r.ok) { res.statusCode = r.status === 402 ? 402 : 502; return res.end(JSON.stringify({ error: "upstream_" + r.status })); }
     const j = await r.json();
@@ -65,8 +66,8 @@ async function handler(req, res) {
     res.setHeader("Content-Type", "application/json");
     return res.end(JSON.stringify({ audio: j.audios[0], mime: "audio/wav" }));
   } catch (e) {
-    res.statusCode = 502;
-    return res.end(JSON.stringify({ error: "network" }));
+    res.statusCode = e && e.name === "TimeoutError" ? 504 : 502;
+    return res.end(JSON.stringify({ error: e && e.name === "TimeoutError" ? "upstream_timeout" : "network" }));
   }
 }
 
